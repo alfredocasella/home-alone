@@ -11,6 +11,7 @@ fi
 
 export JAVA_HOME="$toolchain/jdk"
 export ANDROID_HOME="$toolchain/sdk"
+unset ANDROID_SDK_ROOT
 export ANDROID_USER_HOME="$toolchain/android-home"
 export GRADLE_USER_HOME="$toolchain/gradle"
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/12.0/bin:$ANDROID_HOME/platform-tools:$PATH"
@@ -47,7 +48,7 @@ mkdir -p "$toolchain" "$ANDROID_HOME/cmdline-tools" "$ANDROID_USER_HOME" "$GRADL
     if [[ "${ACCEPT_ANDROID_SDK_LICENSES:-}" == 1 ]]; then
         # sdkmanager exits after consuming the required responses, closing the pipe to yes.
         set +o pipefail
-        yes | sdkmanager --sdk_root="$ANDROID_HOME" --install "${packages[@]}"
+        yes 2>/dev/null | sdkmanager --sdk_root="$ANDROID_HOME" --install "${packages[@]}"
     else
         sdkmanager --sdk_root="$ANDROID_HOME" --install "${packages[@]}"
     fi
