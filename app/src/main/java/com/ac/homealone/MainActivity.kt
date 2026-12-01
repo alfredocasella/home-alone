@@ -1,52 +1,294 @@
 package com.ac.homealone
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.window.OnBackInvokedDispatcher
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
+    private val filesWorker = Executors.newSingleThreadExecutor()
+    private val archive by lazy { File(filesDir, "game.zip") }
+    private var staged: File? = null
+    private var game: DosSession? = null
+    private var importInProgress = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showMenu()
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) { if (game != null) leaveGame() else finish() }
+        }
+    }
+
+    private fun showMenu() {
         val menu = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(24), dp(16), dp(24), dp(16))
+            setPadding(dp(24), dp(12), dp(24), dp(12))
             addView(TextView(context).apply {
                 setText(R.string.app_name)
                 textSize = 32f
                 gravity = Gravity.CENTER
             })
-            MenuAction.entries.forEach { action ->
-                addView(Button(context).apply {
-                    setText(action.label)
-                    minimumWidth = dp(200)
-                    setOnClickListener {
-                        val message = action.availabilityMessage
-                        if (message == null) {
-                            finishAndRemoveTask()
-                        } else {
-                            AlertDialog.Builder(this@MainActivity)
-                                .setTitle(action.label)
-                                .setMessage(message)
-                                .setPositiveButton(R.string.close, null)
-                                .show()
-                        }
-                    }
-                })
-            }
+            addView(TextView(context).apply {
+                setText(if (archive.isFile) R.string.game_ready else R.string.game_missing)
+                gravity = Gravity.CENTER
+            })
+            addView(menuButton(R.string.start_game, ::startGame))
+            addView(menuButton(R.string.import_game, ::pickGame))
+            addView(menuButton(R.string.settings) {
+                message(getString(R.string.settings), getString(R.string.settings_unavailable))
+            })
+            addView(menuButton(R.string.exit, ::finishAndRemoveTask))
         }
-        val screen = ScrollView(this).apply {
+        showContent(ScrollView(this).apply {
             isFillViewport = true
             addView(menu)
+        })
+    }
+
+    private fun menuButton(label: Int, action: () -> Unit) = Button(this).apply {
+        setText(label)
+        minimumWidth = dp(200)
+        isEnabled = !importInProgress
+        setOnClickListener { action() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickGame() {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            // Providers can label DOS ZIPs as application/octet-stream or omit a MIME type.
+            type = "*/*"
+        }, IMPORT_GAME)
+    }
+
+    @Deprecated("Framework Activity result API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != IMPORT_GAME || resultCode != RESULT_OK || importInProgress) return
+        val uri = data?.data ?: return
+        importInProgress = true
+        showMenu()
+        filesWorker.execute {
+            var temp: File? = null
+            try {
+                temp = File.createTempFile("dos-import-", ".zip", cacheDir)
+                val pending = temp
+                val stream = contentResolver.openInputStream(uri) ?: throw IOException("Could not read the file.")
+                stream.use { GameArchive.stage(it, pending) }
+                val options = GameArchive.executables(pending)
+                runOnUiThread {
+                    if (isDestroyed || isFinishing) pending.delete() else chooseExecutable(pending, options)
+                }
+            } catch (error: Exception) {
+                temp?.delete()
+                importFailed(error)
+            }
         }
+    }
+
+    private fun chooseExecutable(file: File, options: List<String>) {
+        staged = file
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.choose_startup)
+            .setItems(options.toTypedArray()) { _, index ->
+                staged = null
+                filesWorker.execute {
+                    try {
+                        GameArchive.install(file, options[index], archive)
+                        runOnUiThread {
+                            if (!isDestroyed && !isFinishing) {
+                                importInProgress = false
+                                showMenu()
+                            }
+                        }
+                    } catch (error: Exception) {
+                        importFailed(error)
+                    } finally {
+                        file.delete()
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.cancel() }
+            .create()
+        dialog.setOnCancelListener {
+            staged = null
+            file.delete()
+            importInProgress = false
+            showMenu()
+        }
+        dialog.show()
+    }
+
+    private fun importFailed(error: Exception) {
+        runOnUiThread {
+            if (isDestroyed || isFinishing) return@runOnUiThread
+            importInProgress = false
+            showMenu()
+            val detail = if (error is GameArchive.Invalid) error.message else getString(R.string.invalid_zip)
+            message(getString(R.string.import_failed), detail.orEmpty())
+        }
+    }
+
+    private fun startGame() {
+        if (!archive.isFile) {
+            message(getString(R.string.start_game), getString(R.string.game_missing))
+            return
+        }
+        if ("arm64-v8a" !in Build.SUPPORTED_ABIS) {
+            message(getString(R.string.start_game), getString(R.string.arm64_required))
+            return
+        }
+        val screen = DosScreen(this)
+        val session = DosSession(screen, archive, File(filesDir, "dos")) { finished, failure ->
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing && game === finished) {
+                    leaveGame()
+                    if (failure != null) message(getString(R.string.start_game), failure)
+                }
+            }
+        }
+        game = session
+        showContent(gameLayout(screen, session))
+        session.start()
+    }
+
+    private fun gameLayout(screen: DosScreen, session: DosSession) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val direction = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(keyButton("↑", getString(R.string.key_up), DosKeys.UP, session))
+            addView(keyButton("←", getString(R.string.key_left), DosKeys.LEFT, session))
+            addView(keyButton("→", getString(R.string.key_right), DosKeys.RIGHT, session))
+            addView(keyButton("↓", getString(R.string.key_down), DosKeys.DOWN, session))
+        }
+        addView(direction, LinearLayout.LayoutParams(dp(64), -2))
+        addView(screen, LinearLayout.LayoutParams(0, -1, 1f))
+        val keyboard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(keyButton("Enter", "Enter", DosKeys.ENTER, session))
+            addView(keyButton("Esc", "Escape", DosKeys.ESCAPE, session))
+            addView(keyButton("Space", "Space", DosKeys.SPACE, session))
+            addView(keyButton("Ctrl", "Control", DosKeys.CONTROL, session))
+            addView(keyButton("Alt", "Alt", DosKeys.ALT, session))
+            addView(Button(context).apply {
+                setText(R.string.leave_game)
+                setOnClickListener { leaveGame() }
+            })
+        }
+        addView(ScrollView(context).apply {
+            isFillViewport = true
+            addView(keyboard)
+        }, LinearLayout.LayoutParams(dp(96), -1))
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun keyButton(label: String, description: String, id: Int, session: DosSession): Button =
+        Button(this).apply {
+            text = label
+            contentDescription = description
+            isAllCaps = false
+            minimumWidth = 0
+            minWidth = 0
+            var fromTouch = false
+            setOnClickListener {
+                if (!fromTouch) {
+                    session.key(id, true)
+                    session.key(id, false)
+                }
+            }
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        view.isPressed = true
+                        session.key(id, true)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        view.isPressed = false
+                        session.key(id, false)
+                        if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            fromTouch = true
+                            view.performClick()
+                            fromTouch = false
+                        }
+                    }
+                }
+                true
+            }
+        }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val session = game
+        val id = DosKeys.fromAndroid(event.keyCode)
+        if (session != null && id != null &&
+            (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)
+        ) {
+            if (event.repeatCount == 0) session.key(id, event.action == KeyEvent.ACTION_DOWN, event.unicodeChar)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun leaveGame() {
+        game?.stop()
+        game = null
+        showMenu()
+    }
+
+    @Deprecated("Framework Activity back API")
+    override fun onBackPressed() {
+        if (game != null) leaveGame() else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    override fun onPause() {
+        game?.setPaused(true)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        game?.setPaused(false)
+    }
+
+    override fun onDestroy() {
+        game?.stop()
+        filesWorker.shutdown()
+        staged?.delete()
+        super.onDestroy()
+    }
+
+    private fun message(title: String, detail: String) {
+        AlertDialog.Builder(this).setTitle(title).setMessage(detail)
+            .setPositiveButton(R.string.close, null).show()
+    }
+
+    private fun showContent(screen: View) {
         if (Build.VERSION.SDK_INT >= 35) {
             screen.setOnApplyWindowInsetsListener { view, insets ->
                 val bars = insets.getInsets(
@@ -60,4 +302,8 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
+
+    private companion object {
+        const val IMPORT_GAME = 10
+    }
 }

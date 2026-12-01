@@ -1,2 +1,5 @@
 gradlew text eol=lf
 gradlew.bat text eol=crlf
+LICENSE whitespace=-blank-at-eol
+app/src/main/assets/licenses/GPL-2.0.txt whitespace=-blank-at-eol
+app/src/main/assets/licenses/DOSBOX-THANKS.txt whitespace=-blank-at-eof

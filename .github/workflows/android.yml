@@ -28,10 +28,13 @@ jobs:
           source scripts/setup-android.sh
           ./gradlew --no-daemon --console=plain lintDebug testDebugUnitTest assembleDebug
           scripts/verify-native.sh
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload signed debug APK
+          scripts/verify-dos-apk.sh
+          scripts/test-dos-host.sh
+          scripts/package-delivery.sh
+      - name: Upload signed debug APK and corresponding source
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: home-alone-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: .toolchain/delivery/
+          include-hidden-files: true
           if-no-files-found: error

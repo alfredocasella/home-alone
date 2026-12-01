@@ -1,0 +1,123 @@
+package com.ac.homealone
+
+import java.io.File
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class GameArchiveTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val com = byteArrayOf(0xb8.toByte(), 0, 0x4c, 0xcd.toByte(), 0x21)
+
+    @Test
+    fun normalizesFilesAndCreatesAutostart() {
+        val zip = zip("go.com" to com, "data/level.dat" to byteArrayOf(1, 2))
+        val installed = File(folder.root, "game.zip")
+        assertEquals(listOf("GO.COM"), GameArchive.executables(zip))
+        GameArchive.install(zip, "GO.COM", installed)
+        ZipFile(installed).use {
+            assertArrayEquals(com, it.getInputStream(it.getEntry("GO.COM")).readBytes())
+            assertEquals("@ECHO OFF\r\nGO.COM\r\n",
+                it.getInputStream(it.getEntry("DOSBOX.BAT")).bufferedReader().readText())
+            assertEquals(2L, it.getEntry("DATA/LEVEL.DAT").size)
+        }
+    }
+
+    @Test
+    fun rejectsUnsafeAmbiguousAndReservedPaths() {
+        for (path in listOf("../escape", "/absolute", "C:/file", "dir\\file", "d/../x",
+            "go.COM", "DOSBOX.BAT", "DOSBOX.CONF", "AUTOBOOT.DBP", "foo.img", "GO.COM/child")) {
+            assertThrows(path, GameArchive.Invalid::class.java) {
+                GameArchive.executables(zip("GO.COM" to com, path to byteArrayOf(1)))
+            }
+        }
+    }
+
+    @Test
+    fun rejectsMissingAndInvalidExecutables() {
+        for (name in listOf("README.TXT", "GAME.EXE", "SUB/GO.COM")) {
+            assertThrows(GameArchive.Invalid::class.java) {
+                GameArchive.executables(zip(name to com))
+            }
+        }
+    }
+
+    @Test
+    fun acceptsDosMzHeaderButRejectsTruncation() {
+        val mz = ByteArray(33).apply {
+            this[0] = 'M'.code.toByte()
+            this[1] = 'Z'.code.toByte()
+            this[2] = size.toByte()
+            this[4] = 1
+            this[8] = 2
+            this[32] = 0xc3.toByte()
+        }
+        assertEquals(listOf("GAME.EXE"), GameArchive.executables(zip("game.exe" to mz)))
+        assertThrows(GameArchive.Invalid::class.java) {
+            GameArchive.executables(zip("game.exe" to mz.copyOf(32)))
+        }
+    }
+
+    @Test
+    fun rejectsTooManyFiles() {
+        val input = folder.newFile()
+        ZipOutputStream(input.outputStream()).use { out ->
+            repeat(2049) {
+                out.putNextEntry(ZipEntry("F$it"))
+                out.closeEntry()
+            }
+        }
+        assertThrows(GameArchive.Invalid::class.java) { GameArchive.executables(input) }
+    }
+
+    @Test
+    fun rejectsOversizedUnpackedEntry() {
+        val input = folder.newFile()
+        ZipOutputStream(input.outputStream()).use { out ->
+            out.putNextEntry(ZipEntry("DATA.BIN"))
+            val chunk = ByteArray(1024 * 1024)
+            repeat(65) { out.write(chunk) }
+            out.closeEntry()
+        }
+        assertThrows(GameArchive.Invalid::class.java) { GameArchive.executables(input) }
+    }
+
+    @Test
+    fun corruptMemberCannotReplacePreviousImport() {
+        val input = zip("GO.COM" to com, "DATA.BIN" to byteArrayOf(11, 12, 13))
+        val output = File(folder.root, "game.zip")
+        GameArchive.install(input, "GO.COM", output)
+        val previous = output.readBytes()
+        // Stored entry data starts after its 30-byte local header and its filename.
+        val damaged = input.readBytes()
+        damaged[30 + "GO.COM".length] = 0x1
+        input.writeBytes(damaged)
+        assertThrows(GameArchive.Invalid::class.java) { GameArchive.install(input, "GO.COM", output) }
+        assertArrayEquals(previous, output.readBytes())
+        assertFalse(folder.root.listFiles()!!.any { it.name.startsWith("dos-install-") })
+    }
+
+    private fun zip(vararg entries: Pair<String, ByteArray>): File = folder.newFile().also { file ->
+        ZipOutputStream(file.outputStream()).use { out ->
+            for ((name, data) in entries) {
+                val entry = ZipEntry(name).apply {
+                    method = ZipEntry.STORED
+                    size = data.size.toLong()
+                    crc = CRC32().also { it.update(data) }.value
+                }
+                out.putNextEntry(entry)
+                out.write(data)
+                out.closeEntry()
+            }
+        }
+    }
+}

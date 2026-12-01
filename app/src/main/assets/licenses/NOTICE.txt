@@ -1,0 +1,10 @@
+Home Alone 0.2.0 and the linked DOSBox Pure core are licensed GPL-2.0-or-later.
+See GPL-2.0.txt and the DOSBox contributor credits in this directory.
+
+DOSBox Pure is derived from DOSBox.
+Pinned upstream source:
+https://codeberg.org/schelling/dosbox-pure/src/commit/9cccfa21cb117edf94fbcd1a26b2dee8b12db598
+
+The corresponding application and core source archives accompany the APK in
+the GitHub Actions artifact:
+https://github.com/alfredocasella/home-alone/actions
