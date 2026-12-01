@@ -1,10 +1,14 @@
-Home Alone 0.2.0 and the linked DOSBox Pure core are licensed GPL-2.0-or-later.
-See GPL-2.0.txt and the DOSBox contributor credits in this directory.
+Home Alone 0.2.0 is distributed under GPL-3.0-only as a combined Android app.
+DOSBox Pure is derived from DOSBox and its upstream source is GPL-2.0-or-later.
+See GPL-3.0.txt, GPL-2.0.txt and the DOSBox contributor credits in this directory.
 
-DOSBox Pure is derived from DOSBox.
-Pinned upstream source:
+Pinned DOSBox Pure upstream source:
 https://codeberg.org/schelling/dosbox-pure/src/commit/9cccfa21cb117edf94fbcd1a26b2dee8b12db598
 
-The corresponding application and core source archives accompany the APK in
-the GitHub Actions artifact:
+Kotlin standard library 2.1.20 and JetBrains Annotations 13.0:
+Copyright JetBrains s.r.o. and the respective contributors.
+See KOTLIN-APACHE-2.0.txt.
+The native code also includes Android NDK LLVM libc++; see LLVM-LIBCXX.txt.
+
+The corresponding source and notices accompany the APK in the workflow artifact:
 https://github.com/alfredocasella/home-alone/actions

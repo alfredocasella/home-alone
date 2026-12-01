@@ -40,6 +40,6 @@ for lib in libretro.so libhome_dos.so; do
     fi
 done
 
-unzip -p "$apk" assets/licenses/GPL-2.0.txt | cmp "$root/LICENSE" -
+unzip -p "$apk" assets/licenses/GPL-3.0.txt | cmp "$root/LICENSE" -
 "$tools/zipalign" -c -P 16 4 "$apk"
 "$tools/apksigner" verify --verbose "$apk"

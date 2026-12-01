@@ -16,5 +16,5 @@
 | Software rendering and interpreter | Old DOS game workloads can use software video and avoid privileged executable memory or dynamic recompiler page assumptions. Game performance remains a phone acceptance check. |
 | Fresh Libretro loader per session | Core globals can survive normal deinitialization. Reloading the library enables repeatable independent sessions. |
 | SAF ZIP import and a generated boot file | A copied and validated archive works offline and avoids broad storage permissions, archive extraction and persistent provider grants. |
-| GPL-2.0-or-later distribution | The APK links a GPL-2.0-or-later emulator. Build artifacts include matching application and emulator source, attribution and the license. |
+| GPLv3 distribution for the combined APK | DOSBox Pure permits GPLv3, which is compatible with the Apache-2.0 Kotlin runtime. The delivery includes matching sources and notices. |
 | Keep ephemeral debug signing on pull requests | A recurring key simplifies in-place updates but exposes a signing credential to build code. A future stable signing workflow should use a protected GitHub environment, a dedicated development key, and a trusted branch or approved manual run. PR artifacts use generated debug keys. |
