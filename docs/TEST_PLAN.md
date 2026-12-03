@@ -4,7 +4,7 @@
 
 | Check | Command or evidence |
 | --- | --- |
-| Kotlin import validation | `./gradlew testDebugUnitTest` covers boot archive creation, missing or malformed startup files, path traversal, duplicate or conflicting DOS paths, reserved content, entry limits, damaged CRCs and preservation of the prior archive. |
+| Kotlin import validation | `./gradlew testDebugUnitTest` covers boot archive creation, nested startup paths and long wrapper folders, missing or malformed startup files, path traversal, duplicate or conflicting DOS paths, reserved content, entry limits, damaged CRCs and preservation of the prior archive. |
 | Build and lint | `./gradlew lintDebug testDebugUnitTest assembleDebug`. |
 | ARM64 output | `scripts/verify-native.sh` compiles the API 23 probe. `scripts/verify-dos-apk.sh` checks both packaged native libraries, ELF dependencies and load alignment, 16 KiB ZIP alignment, license text, and APK signature. |
 | Linux native runtime | `scripts/test-dos-host.sh` boots the original diagnostic twice with the pinned core and shared frontend. It checks VGA colors, corrected display aspect, nonzero audio samples, a keyboard-driven color change and clean shutdown. |
@@ -20,7 +20,7 @@ Record phone model, Android version, page size if known, workflow run, game edit
 2. Before importing, tap Start Game and check that the app explains what is missing. Import a non-ZIP, or a ZIP with no executable, and check that the app reports the error and returns to the menu.
 3. Import the included `dos-diagnostic.zip` without extracting it and choose `DIAG.COM`. Start Game should show a centered blue 4:3 image and play a tone. Press Right. The image should turn green and the tone stop. Press Escape, then use Quit DOS and launch the diagnostic again. Check that the second launch begins blue with the tone again.
 4. While the diagnostic tone is playing, background the app and confirm the tone stops. Resume and confirm the image and audio continue, with no stuck directional keys. Test Android Back and Quit DOS, then relaunch the app and confirm the import remains available. Recheck on a 16 KiB-page Android phone if one is available.
-5. ZIP your legally obtained **original MS-DOS Home Alone** installed files with the startup file at the root. Import the ZIP and choose the executable or batch file that launches the game. Try another invalid ZIP and verify that the previous title still starts. Enable airplane mode, fully close and relaunch the app, then tap Start Game.
+5. ZIP your legally obtained **original MS-DOS Home Alone** installed files with the startup file at the root or in a subfolder such as `HOME/HOME.EXE`. Import the ZIP and choose the executable or batch file that launches the game. Try another invalid ZIP and verify that the previous title still starts. Enable airplane mode, fully close and relaunch the app, then tap Start Game.
 6. Confirm the original title reaches interactive gameplay, landscape graphics retain the display aspect, game audio is audible if enabled in the DOS files, and directional and keyboard input work. Test backgrounding, resuming and quitting with the title running. Report the exact screen and error if launch fails.
 
 Product acceptance requires step 6 with original game files on a physical device.

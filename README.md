@@ -11,7 +11,7 @@ Version 0.2.0 embeds DOSBox Pure and runs user-supplied DOS game files offline. 
 
 ## Import your own game
 
-Make a standard ZIP of the files from a legally obtained DOS installation. Put the startup EXE, COM, or BAT with an 8.3 name at the ZIP root and keep its companion files and relative subdirectories. Select **Import Game ZIP**, pick the ZIP, then choose the file that starts the game. Start Game uses this selection after you relaunch the app. A successful import replaces the previous selection.
+Make a standard ZIP of the files from a legally obtained DOS installation. Put the startup EXE, COM, or BAT with an 8.3 name at the ZIP root or in a subfolder, for example `HOME/HOME.EXE`. Keep its companion files and relative subdirectories. The importer can remove a shared outer folder with a longer name, such as `Home Alone/`. Other startup path components must use DOS 8.3 names. Select **Import Game ZIP**, pick the ZIP, then choose the file that starts the game. Start Game uses this selection after you relaunch the app. A successful import replaces the previous selection.
 
 The importer accepts plain ZIPs up to 64 MiB with at most 2,048 entries, 64 MiB per file, and 128 MiB of total expanded data. It rejects unsafe paths, conflicting filenames, malformed entries, embedded disk images or archives, and core-reserved boot configuration. Remove a bundled `DOSBOX.BAT`, `DOSBOX.CONF`, or `AUTOBOOT.DBP` from your copy before zipping it. For editions with a separate DOS setup utility, prepare the game files and desired DOS settings before importing.
 

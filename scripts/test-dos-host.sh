@@ -22,3 +22,13 @@ rm -f "$out/diagnostic.zip" "$out/dos-diagnostic.zip"
 g++ -std=c++17 -O2 -Wall -Wextra -Werror -I"$core/libretro-common/include" \
     "$root/native/dos/host_test.cpp" -ldl -o "$out/host-test"
 timeout 60s "$out/host-test" "$out/diagnostic.zip" "$out/save" "$source_dir/dosbox_pure_libretro.so"
+
+# Verify that a nested startup runs with its own directory as the working directory.
+mkdir -p "$out/HOME"
+cp "$out/DIAG.COM" "$out/HOME/"
+printf '@ECHO OFF\r\nIF EXIST MARKER.TXT DIAG.COM\r\n' > "$out/HOME/START.BAT"
+touch "$out/HOME/MARKER.TXT"
+printf '@ECHO OFF\r\nCD \\HOME\r\nCALL START.BAT\r\n' > "$out/DOSBOX.BAT"
+rm -f "$out/nested-diagnostic.zip"
+(cd "$out" && zip -q nested-diagnostic.zip DOSBOX.BAT HOME/START.BAT HOME/MARKER.TXT HOME/DIAG.COM)
+timeout 60s "$out/host-test" "$out/nested-diagnostic.zip" "$out/save" "$source_dir/dosbox_pure_libretro.so"

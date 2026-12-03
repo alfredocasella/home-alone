@@ -19,6 +19,7 @@ internal object GameArchive {
     private const val MAX_ENTRIES = 2048
     private val component = Regex("[A-Za-z0-9_~!#&()+, .-]{1,63}")
     private val bootName = Regex("[A-Z0-9_~-]{1,8}\\.(EXE|COM|BAT)")
+    private val bootDirectory = Regex("[A-Z0-9_~-]{1,8}(\\.[A-Z0-9_~-]{1,3})?")
     private val diskExtensions = setOf("ZIP", "DOSZ", "IMG", "ISO", "CUE", "CHD")
     private val reserved = setOf("DOSBOX.BAT", "DOSBOX.CONF", "AUTOBOOT.DBP")
 
@@ -29,11 +30,13 @@ internal object GameArchive {
     }
 
     fun executables(file: File): List<String> = ZipFile(file).use { zip ->
-        val candidates = entries(zip).filter { (entry, name) ->
-            !entry.isDirectory && bootName.matches(name) && validExecutable(zip, entry, name)
+        val contents = entries(zip)
+        val wrapper = sharedWrapper(contents)
+        val candidates = contents.filter { (entry, name) ->
+            !entry.isDirectory && isStartupPath(name.removePrefix(wrapper)) && validExecutable(zip, entry, name)
         }.map { it.second }.sorted()
         if (candidates.isEmpty()) throw Invalid(
-            "No valid DOS startup file found. Put a DOS EXE, COM or BAT file with an 8.3 name at the ZIP root."
+            "No valid DOS startup file found. Use a DOS EXE, COM or BAT file with an 8.3 name in a DOS-compatible path."
         )
         candidates
     }
@@ -43,14 +46,16 @@ internal object GameArchive {
         try {
             ZipFile(input).use { zip ->
                 val contents = entries(zip)
+                val wrapper = sharedWrapper(contents)
+                val relativeStartup = startup.removePrefix(wrapper)
                 val boot = contents.find { (entry, name) -> !entry.isDirectory && name == startup }
-                if (!bootName.matches(startup) || boot == null || !validExecutable(zip, boot.first, startup))
+                if (!isStartupPath(relativeStartup) || boot == null || !validExecutable(zip, boot.first, startup))
                     throw Invalid("The selected startup file is missing or invalid.")
                 ZipOutputStream(temp.outputStream().buffered()).use { output ->
                     var remaining = MAX_TOTAL
                     for ((entry, name) in contents) {
                         if (entry.isDirectory) continue
-                        output.putNextEntry(ZipEntry(name).apply { time = 315532800000L })
+                        output.putNextEntry(ZipEntry(name.removePrefix(wrapper)).apply { time = 315532800000L })
                         val crc = CRC32()
                         val size = zip.getInputStream(entry).use {
                             transfer(it, output, minOf(MAX_ENTRY, remaining), crc)
@@ -61,8 +66,17 @@ internal object GameArchive {
                         output.closeEntry()
                     }
                     output.putNextEntry(ZipEntry("DOSBOX.BAT").apply { time = 315532800000L })
-                    val command = if (startup.endsWith(".BAT")) "CALL $startup" else startup
-                    output.write("@ECHO OFF\r\n$command\r\n".toByteArray(Charsets.US_ASCII))
+                    val executable = relativeStartup.substringAfterLast('/')
+                    val directory = relativeStartup.substringBeforeLast('/', "")
+                    val command = if (executable.endsWith(".BAT")) "CALL $executable" else executable
+                    val script = buildString {
+                        append("@ECHO OFF\r\n")
+                        if (directory.isNotEmpty()) {
+                            append("CD \\").append(directory.replace('/', '\\')).append("\r\n")
+                        }
+                        append(command).append("\r\n")
+                    }
+                    output.write(script.toByteArray(Charsets.US_ASCII))
                     output.closeEntry()
                 }
             }
@@ -102,6 +116,23 @@ internal object GameArchive {
             }
         }
         return entries
+    }
+
+    // A ZIP made from a single outer folder often has a host filename that DOS cannot address.
+    private fun sharedWrapper(contents: List<Pair<ZipEntry, String>>): String {
+        val files = contents.filterNot { it.first.isDirectory }.map { it.second }
+        var parent = files.firstOrNull()?.substringBeforeLast('/', "").orEmpty()
+        while (parent.isNotEmpty() && files.any { !it.startsWith("$parent/") }) {
+            parent = parent.substringBeforeLast('/', "")
+        }
+        // Keep ordinary DOS directories in place, including the program's working directory.
+        return if (parent.split('/').any { it.isNotEmpty() && !bootDirectory.matches(it) }) "$parent/" else ""
+    }
+
+    private fun isStartupPath(path: String): Boolean {
+        val parts = path.split('/')
+        return bootName.matches(parts.last()) && parts.dropLast(1).all(bootDirectory::matches) &&
+            path.length <= 79
     }
 
     private fun validExecutable(zip: ZipFile, entry: ZipEntry, name: String): Boolean =

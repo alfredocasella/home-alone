@@ -33,6 +33,30 @@ class GameArchiveTest {
     }
 
     @Test
+    fun startsNestedBatchInItsOwnDirectory() {
+        val zip = zip("one/sub/go.bat" to "ECHO READY".toByteArray(), "two/go.bat" to "ECHO TWO".toByteArray())
+        val installed = File(folder.root, "game.zip")
+        assertEquals(listOf("ONE/SUB/GO.BAT", "TWO/GO.BAT"), GameArchive.executables(zip))
+        GameArchive.install(zip, "ONE/SUB/GO.BAT", installed)
+        ZipFile(installed).use {
+            assertEquals("@ECHO OFF\r\nCD \\ONE\\SUB\r\nCALL GO.BAT\r\n",
+                it.getInputStream(it.getEntry("DOSBOX.BAT")).bufferedReader().readText())
+        }
+    }
+
+    @Test
+    fun unwrapsLongOuterFolderAndKeepsCompanionPaths() {
+        val zip = zip("Home Alone/GO.COM" to com, "Home Alone/DATA/LEVEL.DAT" to byteArrayOf(1))
+        val installed = File(folder.root, "game.zip")
+        assertEquals(listOf("HOME ALONE/GO.COM"), GameArchive.executables(zip))
+        GameArchive.install(zip, "HOME ALONE/GO.COM", installed)
+        ZipFile(installed).use {
+            assertEquals(1L, it.getEntry("DATA/LEVEL.DAT").size)
+            assertArrayEquals(com, it.getInputStream(it.getEntry("GO.COM")).readBytes())
+        }
+    }
+
+    @Test
     fun rejectsUnsafeAmbiguousAndReservedPaths() {
         for (path in listOf("../escape", "/absolute", "C:/file", "dir\\file", "d/../x",
             "go.COM", "DOSBOX.BAT", "DOSBOX.CONF", "AUTOBOOT.DBP", "foo.img", "GO.COM/child")) {
@@ -44,7 +68,7 @@ class GameArchiveTest {
 
     @Test
     fun rejectsMissingAndInvalidExecutables() {
-        for (name in listOf("README.TXT", "GAME.EXE", "SUB/GO.COM")) {
+        for (name in listOf("README.TXT", "GAME.EXE")) {
             assertThrows(GameArchive.Invalid::class.java) {
                 GameArchive.executables(zip(name to com))
             }
