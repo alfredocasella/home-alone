@@ -10,13 +10,26 @@ internal object DosKeys {
     const val ENTER = 13
     const val ESCAPE = 27
     const val SPACE = 32
+    const val TAB = 9
+    const val NUMPAD_ZERO = 256
+    const val NUMPAD_PLUS = 270
+    const val F1 = 282
+    const val F2 = 283
+    const val F3 = 284
+
+    enum class ActionKeys(val label: String, val jump: Int, val fire: Int) {
+        ZERO_ENTER("Num 0 / Enter", NUMPAD_ZERO, ENTER),
+        ZERO_PLUS("Num 0 / Num +", NUMPAD_ZERO, NUMPAD_PLUS),
+        TAB_SPACE("Tab / Space", TAB, SPACE),
+        Z_X("Z / X", 'z'.code, 'x'.code),
+    }
     const val CONTROL = 306
     const val ALT = 308
 
     fun fromAndroid(code: Int): Int? = when (code) {
         in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> 'a'.code + code - KeyEvent.KEYCODE_A
         in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> '0'.code + code - KeyEvent.KEYCODE_0
-        in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> 282 + code - KeyEvent.KEYCODE_F1
+        in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> F1 + code - KeyEvent.KEYCODE_F1
         KeyEvent.KEYCODE_DPAD_UP -> UP
         KeyEvent.KEYCODE_DPAD_DOWN -> DOWN
         KeyEvent.KEYCODE_DPAD_LEFT -> LEFT
@@ -25,7 +38,9 @@ internal object DosKeys {
         KeyEvent.KEYCODE_ESCAPE -> ESCAPE
         KeyEvent.KEYCODE_SPACE -> SPACE
         KeyEvent.KEYCODE_DEL -> 8
-        KeyEvent.KEYCODE_TAB -> 9
+        KeyEvent.KEYCODE_TAB -> TAB
+        KeyEvent.KEYCODE_NUMPAD_0 -> NUMPAD_ZERO
+        KeyEvent.KEYCODE_NUMPAD_ADD -> NUMPAD_PLUS
         KeyEvent.KEYCODE_SHIFT_LEFT -> 304
         KeyEvent.KEYCODE_SHIFT_RIGHT -> 303
         KeyEvent.KEYCODE_CTRL_LEFT -> CONTROL

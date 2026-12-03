@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Home Alone</string>
+    <string name="start_game">Avvia gioco</string>
+    <string name="import_game">Importa ZIP del gioco</string>
+    <string name="settings">Impostazioni</string>
+    <string name="exit">Esci</string>
+    <string name="close">Chiudi</string>
+    <string name="game_missing">Importa prima uno ZIP dei tuoi file di gioco DOS ottenuti legalmente.</string>
+    <string name="game_ready">Il gioco è pronto.</string>
+    <string name="invalid_zip">Impossibile leggere lo ZIP. Scegli un archivio ZIP valido e non cifrato.</string>
+    <string name="choose_startup">Scegli il file di avvio DOS</string>
+    <string name="import_failed">Importazione non riuscita</string>
+    <string name="arm64_required">Per usare l’emulatore serve un dispositivo Android ARM64.</string>
+    <string name="leave_game">Esci da DOS</string>
+    <string name="key_up">Su</string>
+    <string name="key_down">Giù</string>
+    <string name="key_left">Sinistra</string>
+    <string name="key_right">Destra</string>
+    <string name="action_keys_title">Tasti Salta e Spara (come nella configurazione DOS)</string>
+    <string name="action_jump">Salta</string>
+    <string name="action_fire">Spara</string>
+    <string name="action_pick_up">Raccogli</string>
+    <string name="action_select">Seleziona</string>
+    <string name="action_place">Posiziona</string>
+    <string name="action_ready">Pronto</string>
+</resources>

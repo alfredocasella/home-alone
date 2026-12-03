@@ -54,9 +54,7 @@ class MainActivity : Activity() {
             })
             addView(menuButton(R.string.start_game, ::startGame))
             addView(menuButton(R.string.import_game, ::pickGame))
-            addView(menuButton(R.string.settings) {
-                message(getString(R.string.settings), getString(R.string.settings_unavailable))
-            })
+            addView(menuButton(R.string.settings, ::showControlSettings))
             addView(menuButton(R.string.exit, ::finishAndRemoveTask))
         }
         showContent(ScrollView(this).apply {
@@ -150,6 +148,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private val controlsPreferences by lazy { getSharedPreferences("controls", MODE_PRIVATE) }
+
+    private fun actionKeys(): DosKeys.ActionKeys {
+        val selected = controlsPreferences.getString("actionKeys", null)
+        return DosKeys.ActionKeys.entries.firstOrNull { it.name == selected } ?: DosKeys.ActionKeys.ZERO_ENTER
+    }
+
+    private fun showControlSettings() {
+        val profiles = DosKeys.ActionKeys.entries
+        AlertDialog.Builder(this)
+            .setTitle(R.string.action_keys_title)
+            .setSingleChoiceItems(profiles.map { it.label }.toTypedArray(), actionKeys().ordinal) { dialog, index ->
+                controlsPreferences.edit().putString("actionKeys", profiles[index].name).apply()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun startGame() {
         if (!archive.isFile) {
             message(getString(R.string.start_game), getString(R.string.game_missing))
@@ -188,12 +205,28 @@ class MainActivity : Activity() {
         addView(screen, LinearLayout.LayoutParams(0, -1, 1f))
         val keyboard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(keyButton("Enter", "Enter", DosKeys.ENTER, session))
-            addView(keyButton("Esc", "Escape", DosKeys.ESCAPE, session))
-            addView(keyButton("Space", "Space", DosKeys.SPACE, session))
-            addView(keyButton("Ctrl", "Control", DosKeys.CONTROL, session))
-            addView(keyButton("Alt", "Alt", DosKeys.ALT, session))
+            val keys = actionKeys()
+            addView(controlRow(
+                actionButton(R.string.action_jump, keys.jump, session),
+                actionButton(R.string.action_fire, keys.fire, session),
+            ))
+            addView(controlRow(
+                actionButton(R.string.action_pick_up, DosKeys.F1, session),
+                actionButton(R.string.action_select, DosKeys.F2, session),
+            ))
+            addView(controlRow(
+                actionButton(R.string.action_place, DosKeys.F3, session),
+                actionButton(R.string.action_ready, 'n'.code, session),
+            ))
+            addView(controlRow(
+                keyButton("Enter", "Enter", DosKeys.ENTER, session),
+                keyButton("Esc", "Escape", DosKeys.ESCAPE, session),
+            ))
+            addView(controlRow(
+                keyButton("Space", "Space", DosKeys.SPACE, session),
+                keyButton("Ctrl", "Control", DosKeys.CONTROL, session),
+                keyButton("Alt", "Alt", DosKeys.ALT, session),
+            ))
             addView(Button(context).apply {
                 setText(R.string.leave_game)
                 setOnClickListener { leaveGame() }
@@ -202,7 +235,15 @@ class MainActivity : Activity() {
         addView(ScrollView(context).apply {
             isFillViewport = true
             addView(keyboard)
-        }, LinearLayout.LayoutParams(dp(96), -1))
+        }, LinearLayout.LayoutParams(dp(180), -1))
+    }
+
+    private fun actionButton(label: Int, key: Int, session: DosSession): Button =
+        getString(label).let { keyButton(it, it, key, session) }
+
+    private fun controlRow(vararg buttons: Button) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        for (button in buttons) addView(button, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
     @SuppressLint("ClickableViewAccessibility")

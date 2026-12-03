@@ -15,7 +15,7 @@ Make a standard ZIP of the files from a legally obtained DOS installation. Put t
 
 The importer accepts plain ZIPs up to 64 MiB with at most 2,048 entries, 64 MiB per file, and 128 MiB of total expanded data. It rejects unsafe paths, conflicting filenames, and malformed game files. It skips nested archives, disk images, and the reserved DOSBox files `DOSBOX.BAT`, `DOSBOX.CONF`, and `AUTOBOOT.DBP`. A package that contains only a disk image or another archive must first be prepared as a ZIP with the installed DOS files. For editions with a separate DOS setup utility, prepare the game files and desired DOS settings before importing.
 
-Use the on-screen arrows, Enter, Escape, Space, Ctrl and Alt or a physical keyboard. Use **Quit DOS** or Android Back to return to the menu. See the [physical-device acceptance instructions](docs/TEST_PLAN.md#physical-device-acceptance).
+Use the arrows and the on-screen action buttons. Pick up sends F1, Select sends F2, Place sends F3, and Ready sends N to finish trap setup. If Jump or Fire does not respond, open **Settings** from the app menu and select the pair that matches your DOS game configuration. The initial pair is Num 0 / Enter. Enter, Escape, Space, Ctrl, Alt and physical keyboard input are also available. Use **Quit DOS** or Android Back to return to the menu. See the [physical-device acceptance instructions](docs/TEST_PLAN.md#physical-device-acceptance).
 
 ## Build in a Linux x86-64 cloud shell
 
