@@ -152,7 +152,7 @@ class MainActivity : Activity() {
 
     private fun actionKeys(): DosKeys.ActionKeys {
         val selected = controlsPreferences.getString("actionKeys", null)
-        return DosKeys.ActionKeys.entries.firstOrNull { it.name == selected } ?: DosKeys.ActionKeys.ZERO_ENTER
+        return DosKeys.ActionKeys.entries.firstOrNull { it.name == selected } ?: DosKeys.ActionKeys.TAB_SPACE
     }
 
     private fun showControlSettings() {
