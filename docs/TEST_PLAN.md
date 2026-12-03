@@ -4,7 +4,7 @@
 
 | Check | Command or evidence |
 | --- | --- |
-| Kotlin import validation | `./gradlew testDebugUnitTest` covers boot archive creation, nested startup paths and long wrapper folders, missing or malformed startup files, path traversal, duplicate or conflicting DOS paths, reserved content, entry limits, damaged CRCs and preservation of the prior archive. |
+| Kotlin import validation | `./gradlew testDebugUnitTest` covers boot archive creation, nested startup paths and long wrapper folders, missing or malformed startup files, path traversal, duplicate or conflicting DOS paths, skipped ancillary archives, disk images and reserved configuration, entry limits, damaged CRCs and preservation of the prior archive. |
 | Build and lint | `./gradlew lintDebug testDebugUnitTest assembleDebug`. |
 | ARM64 output | `scripts/verify-native.sh` compiles the API 23 probe. `scripts/verify-dos-apk.sh` checks both packaged native libraries, ELF dependencies and load alignment, 16 KiB ZIP alignment, license text, and APK signature. |
 | Linux native runtime | `scripts/test-dos-host.sh` boots the original diagnostic twice with the pinned core and shared frontend. It checks VGA colors, corrected display aspect, nonzero audio samples, a keyboard-driven color change and clean shutdown. |

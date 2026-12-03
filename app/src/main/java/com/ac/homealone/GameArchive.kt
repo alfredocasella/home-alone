@@ -30,14 +30,21 @@ internal object GameArchive {
     }
 
     fun executables(file: File): List<String> = ZipFile(file).use { zip ->
-        val contents = entries(zip)
+        val (contents, skipped) = entries(zip).partition { (entry, name) ->
+            entry.isDirectory || !isAccessory(name)
+        }
         val wrapper = sharedWrapper(contents)
         val candidates = contents.filter { (entry, name) ->
             !entry.isDirectory && isStartupPath(name.removePrefix(wrapper)) && validExecutable(zip, entry, name)
         }.map { it.second }.sorted()
-        if (candidates.isEmpty()) throw Invalid(
-            "No valid DOS startup file found. Use a DOS EXE, COM or BAT file with an 8.3 name in a DOS-compatible path."
-        )
+        if (candidates.isEmpty()) {
+            val detail = if (skipped.isEmpty()) "" else {
+                val examples = skipped.take(3).joinToString(", ") { it.second }
+                val more = if (skipped.size > 3) ", …" else ""
+                " Unused configuration, archive or disk image files: $examples$more."
+            }
+            throw Invalid("No valid DOS startup file found. Use a DOS EXE, COM or BAT file with an 8.3 name in a DOS-compatible path.$detail")
+        }
         candidates
     }
 
@@ -45,7 +52,7 @@ internal object GameArchive {
         val temp = File.createTempFile("dos-install-", ".tmp", destination.parentFile)
         try {
             ZipFile(input).use { zip ->
-                val contents = entries(zip)
+                val contents = entries(zip).filter { (entry, name) -> !entry.isDirectory && !isAccessory(name) }
                 val wrapper = sharedWrapper(contents)
                 val relativeStartup = startup.removePrefix(wrapper)
                 val boot = contents.find { (entry, name) -> !entry.isDirectory && name == startup }
@@ -54,7 +61,6 @@ internal object GameArchive {
                 ZipOutputStream(temp.outputStream().buffered()).use { output ->
                     var remaining = MAX_TOTAL
                     for ((entry, name) in contents) {
-                        if (entry.isDirectory) continue
                         output.putNextEntry(ZipEntry(name.removePrefix(wrapper)).apply { time = 315532800000L })
                         val crc = CRC32()
                         val size = zip.getInputStream(entry).use {
@@ -98,9 +104,6 @@ internal object GameArchive {
                         it.startsWith(' ') || it.endsWith(' ') || it.endsWith('.')
                 }) throw Invalid("The ZIP contains an unsafe or unsupported file path.")
             val name = path.uppercase(Locale.ROOT)
-            if (name.substringAfterLast('/') in reserved ||
-                name.substringAfterLast('.') in diskExtensions
-            ) throw Invalid("The ZIP contains a reserved configuration file, archive or disk image.")
             if (files.put(name, entry.isDirectory) != null)
                 throw Invalid("The ZIP contains duplicate DOS paths.")
             if (entry.size !in 0..minOf(MAX_ENTRY, remaining) || (entry.isDirectory && entry.size != 0L))
@@ -116,6 +119,11 @@ internal object GameArchive {
             }
         }
         return entries
+    }
+
+    private fun isAccessory(path: String): Boolean {
+        val name = path.substringAfterLast('/')
+        return name in reserved || name.substringAfterLast('.', "") in diskExtensions
     }
 
     // A ZIP made from a single outer folder often has a host filename that DOS cannot address.

@@ -57,9 +57,32 @@ class GameArchiveTest {
     }
 
     @Test
+    fun ignoresAccessoriesWithoutLosingNestedGame() {
+        val input = zip("Home Alone/GO.COM" to com, "Home Alone/DATA.DAT" to com,
+            "DOSBOX.CONF" to com, "Home Alone/DOSBOX.BAT" to com,
+            "Home Alone/AUTOBOOT.DBP" to com, "BONUS.ZIP" to com, "DISK.IMG" to com)
+        val output = File(folder.root, "game.zip")
+        assertEquals(listOf("HOME ALONE/GO.COM"), GameArchive.executables(input))
+        GameArchive.install(input, "HOME ALONE/GO.COM", output)
+        ZipFile(output).use {
+            assertEquals(setOf("GO.COM", "DATA.DAT", "DOSBOX.BAT"),
+                it.entries().asSequence().map { entry -> entry.name }.toSet())
+            assertEquals("@ECHO OFF\r\nGO.COM\r\n",
+                it.getInputStream(it.getEntry("DOSBOX.BAT")).bufferedReader().readText())
+        }
+    }
+
+    @Test
+    fun imageOnlyArchiveExplainsWhichFileWasSkipped() {
+        val input = zip("DISK.IMG" to com)
+        val error = assertThrows(GameArchive.Invalid::class.java) { GameArchive.executables(input) }
+        org.junit.Assert.assertTrue(error.message.orEmpty().contains("DISK.IMG"))
+    }
+
+    @Test
     fun rejectsUnsafeAmbiguousAndReservedPaths() {
         for (path in listOf("../escape", "/absolute", "C:/file", "dir\\file", "d/../x",
-            "go.COM", "DOSBOX.BAT", "DOSBOX.CONF", "AUTOBOOT.DBP", "foo.img", "GO.COM/child")) {
+            "go.COM", "GO.COM/child")) {
             assertThrows(path, GameArchive.Invalid::class.java) {
                 GameArchive.executables(zip("GO.COM" to com, path to byteArrayOf(1)))
             }
