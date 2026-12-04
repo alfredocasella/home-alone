@@ -89,9 +89,14 @@ internal class FloatingStick(context: Context, private val send: (Int, Boolean) 
 
     override fun onDraw(canvas: Canvas) {
         if (pointer == -1) return
-        paint.color = 0x660d1724
+        paint.color = 0xb3193040.toInt()
         canvas.drawCircle(originX, originY, radius, paint)
-        paint.color = 0x8879bbd4.toInt()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2 * density
+        paint.color = 0xff9ad4e5.toInt()
+        canvas.drawCircle(originX, originY, radius - density, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = 0xe6a8e0f0.toInt()
         canvas.drawCircle(knobX, knobY, 20 * density, paint)
     }
 }

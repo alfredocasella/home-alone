@@ -30,4 +30,8 @@
     <string name="quit_controller_hint">Quit game?    × Yes    ○ / R2 No</string>
     <string name="controls_info_title">Game controls</string>
     <string name="controls_info_message">During play\nStick — Move\n× Jump   ○ Fire   □ Pick up   △ Place\nL1 Select item   L2 Enter\nR1 End setup   R2 Pause\nG Game (Space)\nJump / Fire keys: %1$s\n\nIn the pause menu\n× / R2 Continue   △ Restart   R1 Quit\nL1 Music   L2 Sound\n\nQuit confirmation\n× Yes   ○ / R2 No</string>
+    <string name="startup_continue">× Continue</string>
+    <string name="startup_show_code">L2 Code card details</string>
+    <string name="startup_choose_letter">L1 / R1 Select letter   □ Type letter</string>
+    <string name="startup_confirm_letter">× Continue   R2 Cancel</string>
 </resources>

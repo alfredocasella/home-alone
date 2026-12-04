@@ -236,7 +236,7 @@ class MainActivity : Activity() {
             message(getString(R.string.start_game), getString(R.string.arm64_required))
             return
         }
-        val screen = DosScreen(this)
+        val screen = DosScreen(this, showStartupGuide = embeddedGame)
         val session = DosSession(screen, archive, File(filesDir, "dos")) { finished, failure ->
             runOnUiThread {
                 if (!isDestroyed && !isFinishing && game === finished) {
@@ -253,7 +253,11 @@ class MainActivity : Activity() {
 
     private fun gameLayout(screen: DosScreen, session: DosSession) = FrameLayout(this).apply {
         isMotionEventSplittingEnabled = true
-        addView(screen, FrameLayout.LayoutParams(-1, -1))
+        setBackgroundColor(Color.BLACK)
+        addView(screen, FrameLayout.LayoutParams(-1, -1).apply {
+            leftMargin = dp(78)
+            rightMargin = dp(78)
+        })
         var quitPending = false
         var quitReadyAt = 0L
         val quitHint = TextView(context).apply {
@@ -274,7 +278,7 @@ class MainActivity : Activity() {
         }
 
         val stick = FloatingStick(context) { key, down ->
-            if (!down || (!quitPending && !screen.pauseMenuVisible)) session.key(key, down)
+            if (!down || (!quitPending && !screen.pauseMenuVisible && screen.startup == StartupScreen.NONE)) session.key(key, down)
         }
         floatingStick = stick
         addView(stick, FrameLayout.LayoutParams(-1, -1))
@@ -283,6 +287,16 @@ class MainActivity : Activity() {
             addView(overlayButton(symbol, description, key, session, round = false) {
                 when {
                     quitPending -> quitResponse(if (symbol == "R2") 'n' else null)
+                    screen.startup == StartupScreen.CODE_CARD -> when (symbol) {
+                        "L2" -> { screen.toggleCodeDetails(); null }
+                        "L1", "R1" -> {
+                            if (screen.codeDetails) screen.cycleLetter(if (symbol == "L1") -1 else 1)
+                            null
+                        }
+                        "R2" -> DosKeys.ESCAPE
+                        else -> null
+                    }
+                    screen.startup == StartupScreen.INTRO -> if (symbol == "L2") DosKeys.SPACE else null
                     !screen.pauseMenuVisible -> key
                     pausedKey == 'q' -> {
                         stick.reset()
@@ -306,17 +320,17 @@ class MainActivity : Activity() {
         shoulder("R2", "Escape", DosKeys.ESCAPE, 'c', Gravity.RIGHT, 70)
 
         addView(overlayButton("G", getString(R.string.game_button), DosKeys.SPACE, session, round = false) {
-            if (quitPending) null else DosKeys.SPACE
+            if (quitPending || screen.startup == StartupScreen.CODE_CARD) null else DosKeys.SPACE
         }.apply { textSize = 22f },
-            FrameLayout.LayoutParams(dp(64), dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-                .apply { bottomMargin = dp(14) })
+            FrameLayout.LayoutParams(dp(64), dp(48), Gravity.BOTTOM or Gravity.LEFT)
+                .apply { bottomMargin = dp(14); leftMargin = dp(10) })
         addView(Button(context).apply {
             text = "ⓘ"
             contentDescription = getString(R.string.controls_info_title)
             styleOverlayButton(round = true)
             setOnClickListener { showControlsInfo(session) }
-        }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-            .apply { topMargin = dp(6) })
+        }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.LEFT)
+            .apply { bottomMargin = dp(69); leftMargin = dp(18) })
 
         val keys = actionKeys()
         val actions = FrameLayout(context).apply {
@@ -328,6 +342,12 @@ class MainActivity : Activity() {
                 addView(overlayButton(symbol, getString(label), key, session, round = true) {
                     when {
                         quitPending -> quitResponse(quitKey)
+                        screen.startup == StartupScreen.INTRO -> if (symbol == "×") DosKeys.SPACE else null
+                        screen.startup == StartupScreen.CODE_CARD -> when {
+                            symbol == "×" -> DosKeys.ENTER
+                            symbol == "□" && screen.codeDetails -> screen.selectedLetter()
+                            else -> null
+                        }
                         screen.pauseMenuVisible -> pausedKey?.code
                         else -> key
                     }
@@ -474,6 +494,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         foreground = true
+        updateSystemBars(game != null)
         game?.setPaused(controlsInfo != null)
     }
 
@@ -492,17 +513,40 @@ class MainActivity : Activity() {
             .setPositiveButton(R.string.close, null).show()
     }
 
+    @Suppress("DEPRECATION")
+    private fun updateSystemBars(immersive: Boolean) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.insetsController?.let { controller ->
+                val bars = WindowInsets.Type.systemBars()
+                if (immersive) {
+                    controller.systemBarsBehavior =
+                        android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(bars)
+                } else {
+                    controller.show(bars)
+                }
+            }
+        } else {
+            window.decorView.systemUiVisibility = if (immersive) {
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            } else 0
+        }
+    }
+
     private fun showContent(screen: View) {
+        val immersive = game != null
         if (Build.VERSION.SDK_INT >= 35) {
             screen.setOnApplyWindowInsetsListener { view, insets ->
-                val bars = insets.getInsets(
+                val types = if (immersive) WindowInsets.Type.displayCutout() else
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-                )
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                val padding = insets.getInsets(types)
+                view.setPadding(padding.left, padding.top, padding.right, padding.bottom)
                 insets
             }
         }
         setContentView(screen)
+        updateSystemBars(immersive)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
