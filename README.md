@@ -44,4 +44,4 @@ From the cloud shell, pass your own legally obtained game ZIP to the build. Use 
 scripts/verify-dos-apk.sh
 ```
 
-This personal APK prepares the bundled game in private storage and starts it directly on launch. Android Back returns to the Home Alone menu, where control settings are available. The personal build is intended for private use. The public delivery script rejects an APK containing game files. Build again without the property to produce the standard APK, which launches the saved game automatically after its initial import and on subsequent cold launches.
+The personal APK installs alongside the standard APK and uses its own private saves. It prepares the bundled game in private storage and starts it directly on launch. Android Back returns to the Home Alone menu, where control settings are available. The personal build is intended for private use. The public delivery script rejects an APK containing game files. Build again without the property to produce the standard APK, which launches the saved game automatically after its initial import and on subsequent cold launches.
