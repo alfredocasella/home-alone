@@ -13,6 +13,7 @@ internal class DosSession(
     private val screen: DosScreen,
     private val archive: File,
     private val directory: File,
+    private val legacyArchive: File?,
     private val onFinished: (DosSession, String?) -> Unit,
 ) {
     private val inputLock = Any()
@@ -57,7 +58,8 @@ internal class DosSession(
             if (!running) return
             var opened = false
             try {
-                val saves = File(directory, contentId())
+                val previous = legacyArchive?.let { File(directory, contentId(it)) }
+                val saves = previous?.takeIf { it.isDirectory } ?: File(directory, contentId(archive))
                 if (!running) return
                 if (!saves.isDirectory && !saves.mkdirs()) throw IOException("Could not create save directory")
                 opened = DosNative.open(archive.absolutePath, saves.absolutePath)
@@ -74,9 +76,9 @@ internal class DosSession(
         if (running) onFinished(this, failure)
     }
 
-    private fun contentId(): String {
+    private fun contentId(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        archive.inputStream().use { input ->
+        file.inputStream().use { input ->
             val buffer = ByteArray(32768)
             while (running) {
                 val count = input.read(buffer)

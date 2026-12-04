@@ -30,7 +30,7 @@ class MainActivity : Activity() {
     private val embeddedGame = BuildConfig.EMBEDDED_GAME_ID.isNotEmpty()
     private val archive by lazy {
         val name = if (embeddedGame) "home-alone-${BuildConfig.EMBEDDED_GAME_ID}.zip" else "game.zip"
-        File(filesDir, name)
+        File(if (embeddedGame) File(filesDir, "adlib") else filesDir, name)
     }
     private var staged: File? = null
     private var game: DosSession? = null
@@ -208,7 +208,12 @@ class MainActivity : Activity() {
                     val startup = GameArchive.executables(input).singleOrNull {
                         it.substringAfterLast('/') == "HA.EXE"
                     } ?: throw GameArchive.Invalid(getString(R.string.embedded_startup_missing))
-                    GameArchive.install(input, startup, archive, exitOnReturn = true)
+                    val targetDirectory = archive.parentFile
+                        ?: throw IOException("Could not locate game directory.")
+                    if (!targetDirectory.isDirectory && !targetDirectory.mkdirs()) {
+                        throw IOException("Could not create game directory.")
+                    }
+                    GameArchive.install(input, startup, archive, exitOnReturn = true, useAdLib = true)
                 } finally {
                     input.delete()
                 }
@@ -240,7 +245,8 @@ class MainActivity : Activity() {
             return
         }
         val screen = DosScreen(this, showStartupGuide = embeddedGame)
-        val session = DosSession(screen, archive, File(filesDir, "dos")) { finished, failure ->
+        val legacyArchive = if (embeddedGame) File(filesDir, archive.name).takeIf { it.isFile } else null
+        val session = DosSession(screen, archive, File(filesDir, "dos"), legacyArchive) { finished, failure ->
             runOnUiThread {
                 if (!isDestroyed && !isFinishing && game === finished) {
                     if (failure == null || endingGame) {
@@ -335,13 +341,32 @@ class MainActivity : Activity() {
         val confirm = shoulder("L2", R.string.button_confirm, DosKeys.ENTER, 'a', Gravity.LEFT, 94)
         val ready = shoulder("R1", R.string.button_ready, 'n'.code, 'q', Gravity.RIGHT, 10)
         val options = shoulder("R2", R.string.button_options, DosKeys.ESCAPE, 'c', Gravity.RIGHT, 94)
+        val controlIcons = mapOf(
+            R.string.button_inventory to R.drawable.ic_game_inventory,
+            R.string.button_confirm to R.drawable.ic_game_confirm,
+            R.string.button_ready to R.drawable.ic_game_skip,
+            R.string.button_options to R.drawable.ic_game_options,
+        )
         screen.onControlsChanged = {
             fun Button.label(id: Int?) {
                 alpha = if (id == null) 0f else 1f
                 isEnabled = id != null || isPressed
                 if (id != null) {
-                    setText(id)
-                    contentDescription = text
+                    val icon = controlIcons[id]
+                    if (icon == null) {
+                        setText(id)
+                        styleOverlayButton(round = false)
+                    } else {
+                        text = ""
+                        styleOverlayButton(round = false)
+                        background = android.graphics.drawable.LayerDrawable(
+                            arrayOf(background, requireNotNull(getDrawable(icon)))
+                        ).apply {
+                            setLayerGravity(1, Gravity.CENTER)
+                            setLayerSize(1, dp(24), dp(24))
+                        }
+                    }
+                    contentDescription = getString(id)
                 }
             }
             when {
@@ -377,6 +402,8 @@ class MainActivity : Activity() {
                 }
             }
         }
+
+        screen.onControlsChanged?.invoke()
 
         addView(overlayButton("G", getString(R.string.game_button), DosKeys.SPACE, session, round = false) {
             if (quitPending || screen.startup == StartupScreen.CODE_CARD) null else DosKeys.SPACE

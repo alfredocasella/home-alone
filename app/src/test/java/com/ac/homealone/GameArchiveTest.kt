@@ -19,6 +19,20 @@ class GameArchiveTest {
     private val com = byteArrayOf(0xb8.toByte(), 0, 0x4c, 0xcd.toByte(), 0x21)
 
     @Test
+    fun changesOnlyTheRolandAudioModeInThePersonalGameConfig() {
+        val input = zip("GAME/GO.COM" to com, "GAME/HA.CFG" to byteArrayOf(4, 8, 1, 0),
+            "OTHER/HA.CFG" to byteArrayOf(4, 8, 1, 0))
+        val output = File(folder.root, "game.zip")
+        GameArchive.install(input, "GAME/GO.COM", output, useAdLib = true)
+        ZipFile(output).use {
+            assertArrayEquals(byteArrayOf(4, 4, 1, 0),
+                it.getInputStream(it.getEntry("GAME/HA.CFG")).readBytes())
+            assertArrayEquals(byteArrayOf(4, 8, 1, 0),
+                it.getInputStream(it.getEntry("OTHER/HA.CFG")).readBytes())
+        }
+    }
+
+    @Test
     fun normalizesFilesAndCreatesAutostart() {
         val zip = zip("go.com" to com, "data/level.dat" to byteArrayOf(1, 2))
         val installed = File(folder.root, "game.zip")

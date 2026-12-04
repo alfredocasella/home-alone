@@ -48,7 +48,10 @@ internal object GameArchive {
         candidates
     }
 
-    fun install(input: File, startup: String, destination: File, exitOnReturn: Boolean = false) {
+    fun install(
+        input: File, startup: String, destination: File,
+        exitOnReturn: Boolean = false, useAdLib: Boolean = false,
+    ) {
         val temp = File.createTempFile("dos-install-", ".tmp", destination.parentFile)
         try {
             ZipFile(input).use { zip ->
@@ -58,13 +61,28 @@ internal object GameArchive {
                 val boot = contents.find { (entry, name) -> !entry.isDirectory && name == startup }
                 if (!isStartupPath(relativeStartup) || boot == null || !validExecutable(zip, boot.first, startup))
                     throw Invalid("The selected startup file is missing or invalid.")
+                val configPath = relativeStartup.substringBeforeLast('/', "").let {
+                    if (it.isEmpty()) "HA.CFG" else "$it/HA.CFG"
+                }
                 ZipOutputStream(temp.outputStream().buffered()).use { output ->
                     var remaining = MAX_TOTAL
                     for ((entry, name) in contents) {
-                        output.putNextEntry(ZipEntry(name.removePrefix(wrapper)).apply { time = 315532800000L })
+                        val path = name.removePrefix(wrapper)
+                        output.putNextEntry(ZipEntry(path).apply { time = 315532800000L })
                         val crc = CRC32()
                         val size = zip.getInputStream(entry).use {
-                            transfer(it, output, minOf(MAX_ENTRY, remaining), crc)
+                            if (useAdLib && path == configPath && entry.size == 4L) {
+                                val config = ByteArray(4)
+                                DataInputStream(it).readFully(config)
+                                if (it.read() != -1) throw Invalid("Damaged ZIP entry: $name")
+                                crc.update(config)
+                                // HACONFIG uses 8 for Roland MT-32 and 4 for AdLib.
+                                if (config[1] == 8.toByte()) config[1] = 4
+                                output.write(config)
+                                4L
+                            } else {
+                                transfer(it, output, minOf(MAX_ENTRY, remaining), crc)
+                            }
                         }
                         if (size != entry.size || crc.value != entry.crc)
                             throw Invalid("Damaged ZIP entry: $name")

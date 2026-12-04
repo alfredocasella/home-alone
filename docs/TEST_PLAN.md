@@ -27,8 +27,10 @@ Product acceptance requires step 6 with original game files on a physical device
 
 For the opt-in personal build, install on an ARM64 phone with no existing import and launch from the Android icon. Verify that Home Alone starts without the ZIP picker or launcher menu. Quit back to the app menu, open Settings and relaunch. Check that the normal CI APK has no `assets/home-alone.zip` entry.
 
-On the phone, tap Options to open the original pause menu and verify that the five symbols line up with the five options. Press × or Resume and check that play resumes and × jumps again. Verify Music and Sound change the two sound settings. Check △ and Quit separately since they restart the game or open the quit prompt.
+On the phone, tap the gear to open the original pause menu and verify that the five symbols line up with the five options. Press × or Resume and check that play resumes and × jumps again. Verify Music and Sound change the two sound settings. Check △ and Quit separately since they restart the game or open the quit prompt.
 
 On the phone, tap ⓘ during gameplay and check that movement and the game clock pause. Verify the guide lists the configured Jump / Fire pair and the separate pause-menu controls. Dismiss it and check that gameplay resumes, including after backgrounding while the guide is open. Verify the bottom G button still sends Space and the app controls remain English on an Italian phone. Open Quit, verify ○ or Cancel cancels the DOS prompt, then open Quit again and verify × opens Game ended without showing the DOS prompt. Test New Game and Exit App separately.
 
 For the personal build, check that × advances the text splash with Space and the code-card screen with Enter. Code Card reveals the original row and column if needed. Prev / Next select a letter and □ types it. Verify the system bars hide during play and ⓘ and G stay outside the DOS picture.
+
+Check that the personal build produces music and effects on an Android speaker. The personal build replaces the Roland MT-32 mode with AdLib. Verify the backpack, check mark, double arrow and gear all send the expected inputs.

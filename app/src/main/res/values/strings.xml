@@ -29,7 +29,7 @@
     <string name="cancel">Cancel</string>
     <string name="quit_controller_hint">Quit game?    × Yes    ○ / Cancel No</string>
     <string name="controls_info_title">Game controls</string>
-    <string name="controls_info_message">During play\nStick — Move\n× Jump   ○ Fire   □ Pick up   △ Place\nInventory — Select a trap\nConfirm — Enter\nReady — End trap setup\nOptions — Open the pause menu\nG Game (Space)\nJump / Fire keys: %1$s\n\nIn the pause menu\nResume or × — Continue\n♪ Music   ◖ Sound   △ Restart   ↪ Quit\n\nQuit confirmation\n× Yes   ○ or Cancel No</string>
+    <string name="controls_info_message">During play\nStick — Move\n× Jump   ○ Fire   □ Pick up   △ Place\nBackpack — Select a trap\n✓ Confirm — Enter\n» Skip — End trap setup\nGear — Open Options\nG Game (Space)\nJump / Fire keys: %1$s\n\nIn the pause menu\nResume or × — Continue\n♪ Music   ◖ Sound   △ Restart   ↪ Quit\n\nQuit confirmation\n× Yes   ○ or Cancel No</string>
     <string name="startup_continue">× Continue</string>
     <string name="startup_show_code">Code Card — Show details</string>
     <string name="startup_choose_letter">Prev / Next — Choose letter   □ Type letter</string>
@@ -37,7 +37,7 @@
     <string name="button_inventory">Inventory</string>
     <string name="button_confirm">Confirm</string>
     <string name="button_ready">Ready</string>
-    <string name="button_options">⚙ Options</string>
+    <string name="button_options">Options</string>
     <string name="button_music">♪ Music</string>
     <string name="button_sound">◖ Sound</string>
     <string name="button_quit">↪ Quit</string>
