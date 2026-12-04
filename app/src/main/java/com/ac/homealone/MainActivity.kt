@@ -36,15 +36,17 @@ class MainActivity : Activity() {
     private var game: DosSession? = null
     private var importInProgress = false
     private var foreground = false
+    private var endingGame = false
+    private var gameEnded = false
     private var controlsInfo: AlertDialog? = null
     private var floatingStick: FloatingStick? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState?.getBoolean("menuOnly") != true && (embeddedGame || archive.isFile)) {
-            startGame()
-        } else {
-            showMenu()
+        when {
+            savedInstanceState?.getBoolean("gameEnded") == true -> showGameEnded()
+            savedInstanceState?.getBoolean("menuOnly") != true && (embeddedGame || archive.isFile) -> startGame()
+            else -> showMenu()
         }
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -188,6 +190,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("menuOnly", game == null && !importInProgress)
+        outState.putBoolean("gameEnded", gameEnded || endingGame)
         super.onSaveInstanceState(outState)
     }
 
@@ -240,11 +243,17 @@ class MainActivity : Activity() {
         val session = DosSession(screen, archive, File(filesDir, "dos")) { finished, failure ->
             runOnUiThread {
                 if (!isDestroyed && !isFinishing && game === finished) {
-                    leaveGame()
-                    if (failure != null) message(getString(R.string.start_game), failure)
+                    if (failure == null || endingGame) {
+                        showGameEnded()
+                    } else {
+                        leaveGame()
+                        message(getString(R.string.start_game), failure)
+                    }
                 }
             }
         }
+        gameEnded = false
+        endingGame = false
         game = session
         session.setPaused(!foreground)
         showContent(gameLayout(screen, session))
@@ -273,6 +282,10 @@ class MainActivity : Activity() {
         fun quitResponse(key: Char?): Int? {
             if (key == null || android.os.SystemClock.elapsedRealtime() < quitReadyAt) return null
             quitPending = false
+            if (key == 'y') {
+                finishFromDosPrompt(session)
+                return null
+            }
             quitHint.visibility = View.GONE
             screen.onControlsChanged?.invoke()
             return key.code
@@ -514,11 +527,55 @@ class MainActivity : Activity() {
         return super.dispatchKeyEvent(event)
     }
 
-    private fun leaveGame() {
+    private fun finishFromDosPrompt(session: DosSession) {
+        if (game !== session || endingGame) return
+        endingGame = true
+        floatingStick?.reset()
+        session.key('y'.code, true)
+        session.key('y'.code, false)
+        val transition = TextView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setText(R.string.game_ending)
+        }
+        showContent(transition)
+        // The DOS program can ignore a key or fail to exit. The player already confirmed quitting.
+        transition.postDelayed({
+            if (game === session && endingGame && !isDestroyed && !isFinishing) showGameEnded()
+        }, 2000)
+    }
+
+    private fun showGameEnded() {
+        stopGame()
+        gameEnded = true
+        showContent(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.BLACK)
+            addView(TextView(context).apply {
+                setText(R.string.game_ended)
+                setTextColor(Color.WHITE)
+                textSize = 28f
+                gravity = Gravity.CENTER
+            })
+            addView(menuButton(R.string.new_game, ::startGame))
+            addView(menuButton(R.string.exit_app, ::finishAndRemoveTask))
+        })
+    }
+
+    private fun stopGame() {
         floatingStick?.reset()
         floatingStick = null
         game?.stop()
         game = null
+        endingGame = false
+    }
+
+    private fun leaveGame() {
+        stopGame()
+        gameEnded = false
         showMenu()
     }
 

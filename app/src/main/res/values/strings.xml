@@ -48,4 +48,8 @@
     <string name="button_hide_code">Hide Code</string>
     <string name="button_continue">Continue</string>
     <string name="button_cancel">Cancel</string>
+    <string name="game_ending">Ending game…</string>
+    <string name="game_ended">Game ended</string>
+    <string name="new_game">New Game</string>
+    <string name="exit_app">Exit App</string>
 </resources>

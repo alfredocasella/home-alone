@@ -16,7 +16,7 @@ make -C "$source_dir" -j "${DOS_BUILD_JOBS:-4}" MAKE_CPUFLAGS='-DDISABLE_DYNAREC
 
 as --32 "$root/native/dos/diagnostic.S" -o "$out/diagnostic.o"
 objcopy -O binary --only-section=.text "$out/diagnostic.o" "$out/DIAG.COM"
-printf '@ECHO OFF\r\nDIAG.COM\r\n' > "$out/DOSBOX.BAT"
+printf '@ECHO OFF\r\nDIAG.COM\r\nEXIT\r\n' > "$out/DOSBOX.BAT"
 rm -f "$out/diagnostic.zip" "$out/dos-diagnostic.zip"
 (cd "$out" && zip -q diagnostic.zip DIAG.COM DOSBOX.BAT && zip -q dos-diagnostic.zip DIAG.COM)
 g++ -std=c++17 -O2 -Wall -Wextra -Werror -I"$core/libretro-common/include" \
@@ -28,7 +28,7 @@ mkdir -p "$out/HOME"
 cp "$out/DIAG.COM" "$out/HOME/"
 printf '@ECHO OFF\r\nIF EXIST MARKER.TXT DIAG.COM\r\n' > "$out/HOME/START.BAT"
 touch "$out/HOME/MARKER.TXT"
-printf '@ECHO OFF\r\nCD \\HOME\r\nCALL START.BAT\r\n' > "$out/DOSBOX.BAT"
+printf '@ECHO OFF\r\nCD \\HOME\r\nCALL START.BAT\r\nEXIT\r\n' > "$out/DOSBOX.BAT"
 rm -f "$out/nested-diagnostic.zip"
 (cd "$out" && zip -q nested-diagnostic.zip DOSBOX.BAT HOME/START.BAT HOME/MARKER.TXT HOME/DIAG.COM)
 timeout 60s "$out/host-test" "$out/nested-diagnostic.zip" "$out/save" "$source_dir/dosbox_pure_libretro.so"

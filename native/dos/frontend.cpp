@@ -123,6 +123,7 @@ bool environment(unsigned command, void* data) {
             var.value = std::strcmp(var.key, "dosbox_pure_voodoo") == 0 ? "off" : nullptr;
             if (std::strcmp(var.key, "dosbox_pure_cpu_core") == 0) var.value = "normal";
             if (std::strcmp(var.key, "dosbox_pure_aspect_correction") == 0) var.value = "true";
+            if (std::strcmp(var.key, "dosbox_pure_menu_time") == 0) var.value = "0";
             return var.value != nullptr;
         }
         case RETRO_ENVIRONMENT_SHUTDOWN:

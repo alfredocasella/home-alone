@@ -34,7 +34,8 @@ int main(int argc, char** argv) {
         assert(green);
         resetKeys();
         setKey(RETROK_ESCAPE, true, 27);
-        for (int frame = 0; frame < 20; ++frame) if (!stepCore()) break;
+        for (int frame = 0; frame < 120 && stepCore(); ++frame) {}
+        assert(session.shutdown);
         closeCore();
         assert(!stepCore() && session.pixels.empty());
         std::puts("DOS boot, VGA output, nonzero audio, keyboard response and shutdown verified.");
