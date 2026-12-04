@@ -25,4 +25,13 @@
     <string name="key_right">Right</string>
     <string name="game_loading">Preparing Home Alone…</string>
     <string name="embedded_startup_missing">The included game must contain exactly one HA.EXE.</string>
+    <string name="dos_space">Space</string>
+    <string name="dos_keys">Keys</string>
+    <string name="dos_yes">Y · Yes</string>
+    <string name="dos_no">N · No</string>
+    <string name="dos_continue">C · Continue</string>
+    <string name="dos_music">M · Music</string>
+    <string name="dos_sound">A · Sound</string>
+    <string name="dos_restart">R · Restart</string>
+    <string name="dos_quit">Q · Quit</string>
 </resources>

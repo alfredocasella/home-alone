@@ -26,3 +26,5 @@ Record phone model, Android version, page size if known, workflow run, game edit
 Product acceptance requires step 6 with original game files on a physical device.
 
 For the opt-in personal build, install on an ARM64 phone with no existing import and launch from the Android icon. Verify that Home Alone starts without the ZIP picker or launcher menu. Quit back to the app menu, open Settings and relaunch. Check that the normal CI APK has no `assets/home-alone.zip` entry.
+
+For DOS prompts, check Space and the Keys panel on the phone. If the original game asks for a code-card letter, select it from your own card using Keys, then send Enter with L2. Check C in the original pause menu.

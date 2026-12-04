@@ -269,6 +269,19 @@ class MainActivity : Activity() {
         shoulder("R1", getString(R.string.action_ready), 'n'.code, Gravity.RIGHT, 10)
         shoulder("R2", "Escape", DosKeys.ESCAPE, Gravity.RIGHT, 70)
 
+        val promptControls = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(overlayButton(getString(R.string.dos_space), getString(R.string.dos_space),
+                DosKeys.SPACE, session, round = false), LinearLayout.LayoutParams(dp(64), dp(48)))
+            addView(Button(context).apply {
+                setText(R.string.dos_keys)
+                styleOverlayButton(round = false)
+                setOnClickListener { showPromptKeys(session) }
+            }, LinearLayout.LayoutParams(dp(64), dp(48)).apply { leftMargin = dp(6) })
+        }
+        addView(promptControls, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            .apply { topMargin = dp(6) })
+
         val keys = actionKeys()
         val actions = FrameLayout(context).apply {
             isMotionEventSplittingEnabled = true
@@ -290,9 +303,45 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun showPromptKeys(session: DosSession) {
+        val descriptions = mapOf(
+            'y' to R.string.dos_yes, 'n' to R.string.dos_no, 'c' to R.string.dos_continue,
+            'm' to R.string.dos_music, 'a' to R.string.dos_sound, 'r' to R.string.dos_restart,
+            'q' to R.string.dos_quit,
+        )
+        val keyboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.dos_keys)
+            .setView(ScrollView(this).apply { addView(keyboard) })
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        for (letters in ('a'..'z').chunked(7)) {
+            keyboard.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                for (letter in letters) {
+                    addView(Button(context).apply {
+                        text = letter.uppercase()
+                        contentDescription = descriptions[letter]?.let(::getString) ?: text
+                        minWidth = 0
+                        minimumWidth = 0
+                        setPadding(0, 0, 0, 0)
+                        setOnClickListener {
+                            session.key(letter.code, true, letter.code)
+                            session.key(letter.code, false)
+                            dialog.dismiss()
+                        }
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                }
+            })
+        }
+        dialog.show()
+    }
+
     private fun overlayButton(
         symbol: String, description: String, key: Int, session: DosSession, round: Boolean
-    ): Button = keyButton(symbol, description, key, session).apply {
+    ): Button = keyButton(symbol, description, key, session).apply { styleOverlayButton(round) }
+
+    private fun Button.styleOverlayButton(round: Boolean) {
+        isAllCaps = false
         textSize = if (round) 24f else 15f
         setTextColor(Color.WHITE)
         minHeight = 0
