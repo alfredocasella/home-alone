@@ -12,6 +12,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
+import android.widget.FrameLayout
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -32,6 +36,7 @@ class MainActivity : Activity() {
     private var game: DosSession? = null
     private var importInProgress = false
     private var foreground = false
+    private var floatingStick: FloatingStick? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -165,7 +170,7 @@ class MainActivity : Activity() {
 
     private fun actionKeys(): DosKeys.ActionKeys {
         val selected = controlsPreferences.getString("actionKeys", null)
-        return DosKeys.ActionKeys.entries.firstOrNull { it.name == selected } ?: DosKeys.ActionKeys.TAB_SPACE
+        return DosKeys.ActionKeys.entries.firstOrNull { it.name == selected } ?: DosKeys.homeAloneActionKeys(BuildConfig.EMBEDDED_CONTROL_MODE)
     }
 
     private fun showControlSettings() {
@@ -245,60 +250,65 @@ class MainActivity : Activity() {
         session.start()
     }
 
-    private fun gameLayout(screen: DosScreen, session: DosSession) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        val direction = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(keyButton("↑", getString(R.string.key_up), DosKeys.UP, session))
-            addView(keyButton("←", getString(R.string.key_left), DosKeys.LEFT, session))
-            addView(keyButton("→", getString(R.string.key_right), DosKeys.RIGHT, session))
-            addView(keyButton("↓", getString(R.string.key_down), DosKeys.DOWN, session))
+    private fun gameLayout(screen: DosScreen, session: DosSession) = FrameLayout(this).apply {
+        isMotionEventSplittingEnabled = true
+        addView(screen, FrameLayout.LayoutParams(-1, -1))
+        val stick = FloatingStick(context) { key, down -> session.key(key, down) }
+        floatingStick = stick
+        addView(stick, FrameLayout.LayoutParams(-1, -1))
+
+        fun shoulder(symbol: String, description: String, key: Int, side: Int, offset: Int) {
+            addView(overlayButton(symbol, description, key, session, round = false),
+                FrameLayout.LayoutParams(dp(54), dp(48), Gravity.TOP or side).apply {
+                    topMargin = dp(6)
+                    if (side == Gravity.LEFT) leftMargin = dp(offset) else rightMargin = dp(offset)
+                })
         }
-        addView(direction, LinearLayout.LayoutParams(dp(64), -2))
-        addView(screen, LinearLayout.LayoutParams(0, -1, 1f))
-        val keyboard = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            val keys = actionKeys()
-            addView(controlRow(
-                actionButton(R.string.action_jump, keys.jump, session),
-                actionButton(R.string.action_fire, keys.fire, session),
-            ))
-            addView(controlRow(
-                actionButton(R.string.action_pick_up, DosKeys.F1, session),
-                actionButton(R.string.action_select, DosKeys.F2, session),
-            ))
-            addView(controlRow(
-                actionButton(R.string.action_place, DosKeys.F3, session),
-                actionButton(R.string.action_ready, 'n'.code, session),
-            ))
-            addView(controlRow(
-                keyButton("Enter", "Enter", DosKeys.ENTER, session),
-                keyButton("Esc", "Escape", DosKeys.ESCAPE, session),
-            ))
-            addView(controlRow(
-                keyButton("Space", "Space", DosKeys.SPACE, session),
-                keyButton("Ctrl", "Control", DosKeys.CONTROL, session),
-                keyButton("Alt", "Alt", DosKeys.ALT, session),
-            ))
-            addView(Button(context).apply {
-                setText(R.string.leave_game)
-                setOnClickListener { leaveGame() }
-            })
+        shoulder("L1", getString(R.string.action_select), DosKeys.F2, Gravity.LEFT, 10)
+        shoulder("L2", "Enter", DosKeys.ENTER, Gravity.LEFT, 70)
+        shoulder("R1", getString(R.string.action_ready), 'n'.code, Gravity.RIGHT, 10)
+        shoulder("R2", "Escape", DosKeys.ESCAPE, Gravity.RIGHT, 70)
+
+        val keys = actionKeys()
+        val actions = FrameLayout(context).apply {
+            isMotionEventSplittingEnabled = true
+            fun face(symbol: String, label: Int, key: Int, x: Int, y: Int) {
+                addView(overlayButton(symbol, getString(label), key, session, round = true),
+                    FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP or Gravity.LEFT).apply {
+                        leftMargin = dp(x)
+                        topMargin = dp(y)
+                    })
+            }
+            face("△", R.string.action_place, DosKeys.F3, 52, 0)
+            face("□", R.string.action_pick_up, DosKeys.F1, 0, 52)
+            face("○", R.string.action_fire, keys.fire, 104, 52)
+            face("×", R.string.action_jump, keys.jump, 52, 104)
         }
-        addView(ScrollView(context).apply {
-            isFillViewport = true
-            addView(keyboard)
-        }, LinearLayout.LayoutParams(dp(180), -1))
+        addView(actions, FrameLayout.LayoutParams(dp(158), dp(158), Gravity.BOTTOM or Gravity.RIGHT).apply {
+            bottomMargin = dp(14)
+            rightMargin = dp(14)
+        })
     }
 
-    private fun actionButton(label: Int, key: Int, session: DosSession): Button =
-        getString(label).let { keyButton(it, it, key, session) }
-
-    private fun controlRow(vararg buttons: Button) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        for (button in buttons) addView(button, LinearLayout.LayoutParams(0, -2, 1f))
+    private fun overlayButton(
+        symbol: String, description: String, key: Int, session: DosSession, round: Boolean
+    ): Button = keyButton(symbol, description, key, session).apply {
+        textSize = if (round) 24f else 15f
+        setTextColor(Color.WHITE)
+        minHeight = 0
+        minimumHeight = 0
+        setPadding(0, 0, 0, 0)
+        fun fill(color: Int) = GradientDrawable().apply {
+            shape = if (round) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
+            if (!round) cornerRadius = dp(13).toFloat()
+            setColor(color)
+            setStroke(dp(1), 0x9979bbd4.toInt())
+        }
+        backgroundTintList = null
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), fill(0xcc315b73.toInt()))
+            addState(intArrayOf(), fill(0x99101725.toInt()))
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -349,6 +359,8 @@ class MainActivity : Activity() {
     }
 
     private fun leaveGame() {
+        floatingStick?.reset()
+        floatingStick = null
         game?.stop()
         game = null
         showMenu()
@@ -364,6 +376,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         foreground = false
+        floatingStick?.reset()
         game?.setPaused(true)
         super.onPause()
     }

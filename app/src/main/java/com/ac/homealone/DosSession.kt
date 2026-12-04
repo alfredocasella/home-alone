@@ -15,10 +15,8 @@ internal class DosSession(
     private val directory: File,
     private val onFinished: (DosSession, String?) -> Unit,
 ) {
-    private data class Key(val id: Int, val down: Boolean, val character: Int)
-
     private val inputLock = Any()
-    private val keys = ArrayDeque<Key>()
+    private val keys = DosInput()
     private var release = false
     @Volatile private var running = true
     @Volatile private var paused = false
@@ -44,7 +42,7 @@ internal class DosSession(
                 keys.clear()
                 release = true
             }
-            keys.addLast(Key(id, down, character))
+            keys.enqueue(id, down, character)
         }
     }
 
@@ -111,10 +109,7 @@ internal class DosSession(
                         DosNative.releaseKeys()
                         release = false
                     }
-                    while (keys.isNotEmpty()) {
-                        val key = keys.removeFirst()
-                        DosNative.key(key.id, key.down, key.character)
-                    }
+                    keys.advance(DosNative::key)
                 }
                 if (!DosNative.step()) break
                 val size = DosNative.frameSize()

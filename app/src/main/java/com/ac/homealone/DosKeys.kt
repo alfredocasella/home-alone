@@ -23,6 +23,13 @@ internal object DosKeys {
         TAB_SPACE("Tab / Space", TAB, SPACE),
         Z_X("Z / X", 'z'.code, 'x'.code),
     }
+    fun homeAloneActionKeys(controlMode: Int): ActionKeys = when (controlMode) {
+        1 -> ActionKeys.ZERO_ENTER
+        3 -> ActionKeys.ZERO_PLUS
+        4 -> ActionKeys.Z_X
+        else -> ActionKeys.TAB_SPACE
+    }
+
     const val CONTROL = 306
     const val ALT = 308
 

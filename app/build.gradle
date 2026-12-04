@@ -43,8 +43,21 @@ android {
         }
         def hash = java.security.MessageDigest.getInstance('SHA-256').digest(archive.bytes).encodeHex()
         defaultConfig.buildConfigField 'String', 'EMBEDDED_GAME_ID', '"' + hash + '"'
+        int controlMode = new java.util.zip.ZipFile(archive).withCloseable { zip ->
+            def configs = zip.entries().findAll { entry ->
+                !entry.directory && entry.size == 4 &&
+                    entry.name.tokenize('/').last().equalsIgnoreCase('HA.CFG')
+            }
+            if (configs.size() != 1) return 0
+            zip.getInputStream(configs.first()).withCloseable { input ->
+                input.skipNBytes(2)
+                input.read()
+            }
+        }
+        defaultConfig.buildConfigField 'int', 'EMBEDDED_CONTROL_MODE', controlMode.toString()
     } else {
         defaultConfig.buildConfigField 'String', 'EMBEDDED_GAME_ID', '""'
+        defaultConfig.buildConfigField 'int', 'EMBEDDED_CONTROL_MODE', '0'
     }
 
     sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir('generated/dos-jni'))

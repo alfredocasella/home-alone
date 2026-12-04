@@ -6,8 +6,8 @@ Home Alone 0.2.0 is a landscape Android launcher and embedded DOS emulator for l
 | --- | --- |
 | Import Game ZIP | Uses the system document picker, validates a ZIP and asks which DOS executable or batch file should launch. Successful import replaces the active title. |
 | Start Game | Starts the imported selection, or explains how to import if no game is available. The personal build includes Home Alone and starts it directly on launch. |
-| In-game controls | Provides arrows, Jump, Fire, Pick up, Select, Place, Ready, and general DOS keys. A physical keyboard can supply additional keys. |
-| Quit DOS | Stops the emulator and returns to the menu. Android Back has the same effect during a session. |
+| In-game controls | Overlays a floating eight-way stick, four action buttons and four shoulder buttons on the DOS video. A physical keyboard can supply additional keys. |
+| Android Back | Stops the current session and returns to the Home Alone menu. |
 | Settings | Remembers the selected DOS keyboard pair for Jump and Fire. |
 | Exit | Closes the task from the menu. |
 
