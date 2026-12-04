@@ -26,4 +26,6 @@
     <string name="game_loading">Preparazione di Home Alone…</string>
     <string name="embedded_startup_missing">Lo ZIP incluso deve contenere un solo file HA.EXE.</string>
     <string name="dos_space">Spazio</string>
+    <string name="controls_info_title">Comandi di gioco</string>
+    <string name="controls_info_message">Durante la partita\nLevetta — Movimento\n× Salta   ○ Spara   □ Raccogli   △ Posiziona\nL1 Seleziona oggetto   L2 Invio\nR1 Termina la preparazione   R2 Pausa\n␣ Spazio\nTasti Salta e Spara: %1$s\n\nNel menu di pausa\n× / R2 Continua   △ Ricomincia   R1 Esci\nL1 Musica   L2 Audio</string>
 </resources>

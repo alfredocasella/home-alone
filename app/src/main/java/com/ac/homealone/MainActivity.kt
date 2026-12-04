@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private var game: DosSession? = null
     private var importInProgress = false
     private var foreground = false
+    private var controlsInfo: AlertDialog? = null
     private var floatingStick: FloatingStick? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -273,10 +274,17 @@ class MainActivity : Activity() {
         shoulder("R1", getString(R.string.action_ready), 'n'.code, 'q', Gravity.RIGHT, 10)
         shoulder("R2", "Escape", DosKeys.ESCAPE, 'c', Gravity.RIGHT, 70)
 
-        addView(overlayButton(getString(R.string.dos_space), getString(R.string.dos_space),
-            DosKeys.SPACE, session, round = false),
-            FrameLayout.LayoutParams(dp(64), dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-                .apply { topMargin = dp(6) })
+        addView(overlayButton("␣", getString(R.string.dos_space), DosKeys.SPACE, session, round = false)
+            .apply { textSize = 22f },
+            FrameLayout.LayoutParams(dp(64), dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = dp(14) })
+        addView(Button(context).apply {
+            text = "ⓘ"
+            contentDescription = getString(R.string.controls_info_title)
+            styleOverlayButton(round = true)
+            setOnClickListener { showControlsInfo(session) }
+        }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            .apply { topMargin = dp(6) })
 
         val keys = actionKeys()
         val actions = FrameLayout(context).apply {
@@ -299,6 +307,27 @@ class MainActivity : Activity() {
             bottomMargin = dp(14)
             rightMargin = dp(14)
         })
+    }
+
+    private fun showControlsInfo(session: DosSession) {
+        if (game !== session || controlsInfo != null) return
+        floatingStick?.reset()
+        session.setPaused(true)
+        val popup = AlertDialog.Builder(this)
+            .setTitle(R.string.controls_info_title)
+            .setMessage(getString(R.string.controls_info_message, actionKeys().label))
+            .setPositiveButton(R.string.close, null)
+            .create()
+        controlsInfo = popup
+        popup.setOnDismissListener {
+            if (controlsInfo === popup) {
+                controlsInfo = null
+                if (game === session && foreground && !isFinishing && !isDestroyed) {
+                    session.setPaused(false)
+                }
+            }
+        }
+        popup.show()
     }
 
     private fun overlayButton(
@@ -404,10 +433,13 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         foreground = true
-        game?.setPaused(false)
+        game?.setPaused(controlsInfo != null)
     }
 
     override fun onDestroy() {
+        val popup = controlsInfo
+        controlsInfo = null
+        popup?.dismiss()
         game?.stop()
         filesWorker.shutdown()
         staged?.delete()

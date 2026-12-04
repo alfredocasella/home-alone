@@ -26,4 +26,6 @@
     <string name="game_loading">Preparing Home Alone…</string>
     <string name="embedded_startup_missing">The included game must contain exactly one HA.EXE.</string>
     <string name="dos_space">Space</string>
+    <string name="controls_info_title">Game controls</string>
+    <string name="controls_info_message">During play\nStick — Move\n× Jump   ○ Fire   □ Pick up   △ Place\nL1 Select item   L2 Enter\nR1 End setup   R2 Pause\n␣ Space\nJump / Fire keys: %1$s\n\nIn the pause menu\n× / R2 Continue   △ Restart   R1 Quit\nL1 Music   L2 Sound</string>
 </resources>

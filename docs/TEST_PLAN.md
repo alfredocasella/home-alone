@@ -28,3 +28,5 @@ Product acceptance requires step 6 with original game files on a physical device
 For the opt-in personal build, install on an ARM64 phone with no existing import and launch from the Android icon. Verify that Home Alone starts without the ZIP picker or launcher menu. Quit back to the app menu, open Settings and relaunch. Check that the normal CI APK has no `assets/home-alone.zip` entry.
 
 On the phone, open the original pause menu and verify that the five symbols line up with the five options. Press × or R2 and check that play resumes and × jumps again. Verify L1 and L2 change the two sound settings. Check △ and R1 separately since they restart or quit the current game.
+
+On the phone, tap ⓘ during gameplay and check that movement and the game clock pause. Verify the guide lists the configured Jump / Fire pair and the separate pause-menu controls. Dismiss it and check that gameplay resumes, including after backgrounding while the guide is open. Verify the bottom ␣ button still sends Space.
