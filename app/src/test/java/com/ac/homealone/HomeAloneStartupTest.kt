@@ -10,7 +10,7 @@ class HomeAloneStartupTest {
     @Test
     fun identifiesTextSplashOnlyBeforeCodeCard() {
         val frame = IntArray(width * height)
-        for (y in 25..75 step 2) {
+        for (y in 25..49 step 2) {
             for (x in 20..50 step 2) frame[(height * y / 100) * width + width * x / 100] = 0xaaaaaa
         }
         assertEquals(StartupScreen.INTRO, HomeAloneStartup.detect(frame, width, height, false))
