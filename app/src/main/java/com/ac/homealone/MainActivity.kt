@@ -146,7 +146,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            .setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.cancel() }
+            .setNegativeButton(R.string.cancel) { dialog, _ -> dialog.cancel() }
             .create()
         dialog.setOnCancelListener {
             staged = null
@@ -182,7 +182,7 @@ class MainActivity : Activity() {
                 controlsPreferences.edit().putString("actionKeys", profiles[index].name).apply()
                 dialog.dismiss()
             }
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -254,15 +254,46 @@ class MainActivity : Activity() {
     private fun gameLayout(screen: DosScreen, session: DosSession) = FrameLayout(this).apply {
         isMotionEventSplittingEnabled = true
         addView(screen, FrameLayout.LayoutParams(-1, -1))
+        var quitPending = false
+        var quitReadyAt = 0L
+        val quitHint = TextView(context).apply {
+            setText(R.string.quit_controller_hint)
+            setTextColor(Color.WHITE)
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setBackgroundColor(0xe01a2934.toInt())
+            visibility = View.GONE
+        }
+
+        fun quitResponse(key: Char?): Int? {
+            if (key == null || android.os.SystemClock.elapsedRealtime() < quitReadyAt) return null
+            quitPending = false
+            quitHint.visibility = View.GONE
+            return key.code
+        }
+
         val stick = FloatingStick(context) { key, down ->
-            if (!down || !screen.pauseMenuVisible) session.key(key, down)
+            if (!down || (!quitPending && !screen.pauseMenuVisible)) session.key(key, down)
         }
         floatingStick = stick
         addView(stick, FrameLayout.LayoutParams(-1, -1))
 
         fun shoulder(symbol: String, description: String, key: Int, pausedKey: Char, side: Int, offset: Int) {
             addView(overlayButton(symbol, description, key, session, round = false) {
-                if (screen.pauseMenuVisible) pausedKey.code else key
+                when {
+                    quitPending -> quitResponse(if (symbol == "R2") 'n' else null)
+                    !screen.pauseMenuVisible -> key
+                    pausedKey == 'q' -> {
+                        stick.reset()
+                        quitPending = true
+                        // Give DOS time to display its own confirmation after receiving Q.
+                        quitReadyAt = android.os.SystemClock.elapsedRealtime() + 180
+                        quitHint.visibility = View.VISIBLE
+                        'q'.code
+                    }
+                    else -> pausedKey.code
+                }
             },
                 FrameLayout.LayoutParams(dp(54), dp(48), Gravity.TOP or side).apply {
                     topMargin = dp(6)
@@ -274,8 +305,9 @@ class MainActivity : Activity() {
         shoulder("R1", getString(R.string.action_ready), 'n'.code, 'q', Gravity.RIGHT, 10)
         shoulder("R2", "Escape", DosKeys.ESCAPE, 'c', Gravity.RIGHT, 70)
 
-        addView(overlayButton("␣", getString(R.string.dos_space), DosKeys.SPACE, session, round = false)
-            .apply { textSize = 22f },
+        addView(overlayButton("G", getString(R.string.game_button), DosKeys.SPACE, session, round = false) {
+            if (quitPending) null else DosKeys.SPACE
+        }.apply { textSize = 22f },
             FrameLayout.LayoutParams(dp(64), dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
                 .apply { bottomMargin = dp(14) })
         addView(Button(context).apply {
@@ -289,9 +321,16 @@ class MainActivity : Activity() {
         val keys = actionKeys()
         val actions = FrameLayout(context).apply {
             isMotionEventSplittingEnabled = true
-            fun face(symbol: String, label: Int, key: Int, x: Int, y: Int, pausedKey: Char? = null) {
+            fun face(
+                symbol: String, label: Int, key: Int, x: Int, y: Int,
+                pausedKey: Char? = null, quitKey: Char? = null,
+            ) {
                 addView(overlayButton(symbol, getString(label), key, session, round = true) {
-                    if (screen.pauseMenuVisible) pausedKey?.code else key
+                    when {
+                        quitPending -> quitResponse(quitKey)
+                        screen.pauseMenuVisible -> pausedKey?.code
+                        else -> key
+                    }
                 },
                     FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP or Gravity.LEFT).apply {
                         leftMargin = dp(x)
@@ -300,13 +339,15 @@ class MainActivity : Activity() {
             }
             face("△", R.string.action_place, DosKeys.F3, 52, 0, 'r')
             face("□", R.string.action_pick_up, DosKeys.F1, 0, 52)
-            face("○", R.string.action_fire, keys.fire, 104, 52)
-            face("×", R.string.action_jump, keys.jump, 52, 104, 'c')
+            face("○", R.string.action_fire, keys.fire, 104, 52, quitKey = 'n')
+            face("×", R.string.action_jump, keys.jump, 52, 104, 'c', quitKey = 'y')
         }
         addView(actions, FrameLayout.LayoutParams(dp(158), dp(158), Gravity.BOTTOM or Gravity.RIGHT).apply {
             bottomMargin = dp(14)
             rightMargin = dp(14)
         })
+        addView(quitHint, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            .apply { bottomMargin = dp(72) })
     }
 
     private fun showControlsInfo(session: DosSession) {
