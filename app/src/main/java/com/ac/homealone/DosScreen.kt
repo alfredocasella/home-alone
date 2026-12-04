@@ -14,6 +14,9 @@ internal class DosScreen(context: Context) : View(context) {
     private val destination = RectF()
     private var frame: Bitmap? = null
     private var aspect = 0f
+    private val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    @Volatile var pauseMenuVisible = false
+        private set
 
     init {
         // The worker updates the bitmap while a software canvas draws under the same lock.
@@ -26,6 +29,7 @@ internal class DosScreen(context: Context) : View(context) {
             val bitmap = if (current?.width == width && current.height == height) current else {
                 Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { frame = it }
             }
+            pauseMenuVisible = HomeAlonePause.matches(pixels, width, height)
             bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
             aspect = ratio.takeIf { it.isFinite() && it > 0 } ?: (width.toFloat() / height)
         }
@@ -42,6 +46,20 @@ internal class DosScreen(context: Context) : View(context) {
             val top = (height - imageHeight) / 2
             destination.set(left, top, left + imageWidth, top + imageHeight)
             canvas.drawBitmap(bitmap, null, destination, paint)
+            if (pauseMenuVisible) {
+                val x = left + imageWidth * HomeAlonePause.LETTER_X
+                val radius = imageHeight * .024f
+                badge.textSize = radius
+                for ((index, symbol) in HomeAlonePause.symbols.withIndex()) {
+                    val y = top + imageHeight * HomeAlonePause.row(index)
+                    badge.color = Color.WHITE
+                    canvas.drawRect(x - radius, y - radius, x + radius, y + radius, badge)
+                    badge.color = 0xff244254.toInt()
+                    canvas.drawCircle(x, y, radius, badge)
+                    badge.color = Color.WHITE
+                    canvas.drawText(symbol, x, y - (badge.ascent() + badge.descent()) / 2, badge)
+                }
+            }
         }
     }
 }

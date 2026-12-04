@@ -26,12 +26,4 @@
     <string name="game_loading">Preparazione di Home Alone…</string>
     <string name="embedded_startup_missing">Lo ZIP incluso deve contenere un solo file HA.EXE.</string>
     <string name="dos_space">Spazio</string>
-    <string name="dos_keys">Tasti</string>
-    <string name="dos_yes">Y · Sì</string>
-    <string name="dos_no">N · No</string>
-    <string name="dos_continue">C · Continua</string>
-    <string name="dos_music">M · Musica</string>
-    <string name="dos_sound">A · Audio</string>
-    <string name="dos_restart">R · Ricomincia</string>
-    <string name="dos_quit">Q · Esci</string>
 </resources>

@@ -253,49 +253,47 @@ class MainActivity : Activity() {
     private fun gameLayout(screen: DosScreen, session: DosSession) = FrameLayout(this).apply {
         isMotionEventSplittingEnabled = true
         addView(screen, FrameLayout.LayoutParams(-1, -1))
-        val stick = FloatingStick(context) { key, down -> session.key(key, down) }
+        val stick = FloatingStick(context) { key, down ->
+            if (!down || !screen.pauseMenuVisible) session.key(key, down)
+        }
         floatingStick = stick
         addView(stick, FrameLayout.LayoutParams(-1, -1))
 
-        fun shoulder(symbol: String, description: String, key: Int, side: Int, offset: Int) {
-            addView(overlayButton(symbol, description, key, session, round = false),
+        fun shoulder(symbol: String, description: String, key: Int, pausedKey: Char, side: Int, offset: Int) {
+            addView(overlayButton(symbol, description, key, session, round = false) {
+                if (screen.pauseMenuVisible) pausedKey.code else key
+            },
                 FrameLayout.LayoutParams(dp(54), dp(48), Gravity.TOP or side).apply {
                     topMargin = dp(6)
                     if (side == Gravity.LEFT) leftMargin = dp(offset) else rightMargin = dp(offset)
                 })
         }
-        shoulder("L1", getString(R.string.action_select), DosKeys.F2, Gravity.LEFT, 10)
-        shoulder("L2", "Enter", DosKeys.ENTER, Gravity.LEFT, 70)
-        shoulder("R1", getString(R.string.action_ready), 'n'.code, Gravity.RIGHT, 10)
-        shoulder("R2", "Escape", DosKeys.ESCAPE, Gravity.RIGHT, 70)
+        shoulder("L1", getString(R.string.action_select), DosKeys.F2, 'm', Gravity.LEFT, 10)
+        shoulder("L2", "Enter", DosKeys.ENTER, 'a', Gravity.LEFT, 70)
+        shoulder("R1", getString(R.string.action_ready), 'n'.code, 'q', Gravity.RIGHT, 10)
+        shoulder("R2", "Escape", DosKeys.ESCAPE, 'c', Gravity.RIGHT, 70)
 
-        val promptControls = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(overlayButton(getString(R.string.dos_space), getString(R.string.dos_space),
-                DosKeys.SPACE, session, round = false), LinearLayout.LayoutParams(dp(64), dp(48)))
-            addView(Button(context).apply {
-                setText(R.string.dos_keys)
-                styleOverlayButton(round = false)
-                setOnClickListener { showPromptKeys(session) }
-            }, LinearLayout.LayoutParams(dp(64), dp(48)).apply { leftMargin = dp(6) })
-        }
-        addView(promptControls, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-            .apply { topMargin = dp(6) })
+        addView(overlayButton(getString(R.string.dos_space), getString(R.string.dos_space),
+            DosKeys.SPACE, session, round = false),
+            FrameLayout.LayoutParams(dp(64), dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+                .apply { topMargin = dp(6) })
 
         val keys = actionKeys()
         val actions = FrameLayout(context).apply {
             isMotionEventSplittingEnabled = true
-            fun face(symbol: String, label: Int, key: Int, x: Int, y: Int) {
-                addView(overlayButton(symbol, getString(label), key, session, round = true),
+            fun face(symbol: String, label: Int, key: Int, x: Int, y: Int, pausedKey: Char? = null) {
+                addView(overlayButton(symbol, getString(label), key, session, round = true) {
+                    if (screen.pauseMenuVisible) pausedKey?.code else key
+                },
                     FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP or Gravity.LEFT).apply {
                         leftMargin = dp(x)
                         topMargin = dp(y)
                     })
             }
-            face("△", R.string.action_place, DosKeys.F3, 52, 0)
+            face("△", R.string.action_place, DosKeys.F3, 52, 0, 'r')
             face("□", R.string.action_pick_up, DosKeys.F1, 0, 52)
             face("○", R.string.action_fire, keys.fire, 104, 52)
-            face("×", R.string.action_jump, keys.jump, 52, 104)
+            face("×", R.string.action_jump, keys.jump, 52, 104, 'c')
         }
         addView(actions, FrameLayout.LayoutParams(dp(158), dp(158), Gravity.BOTTOM or Gravity.RIGHT).apply {
             bottomMargin = dp(14)
@@ -303,42 +301,10 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun showPromptKeys(session: DosSession) {
-        val descriptions = mapOf(
-            'y' to R.string.dos_yes, 'n' to R.string.dos_no, 'c' to R.string.dos_continue,
-            'm' to R.string.dos_music, 'a' to R.string.dos_sound, 'r' to R.string.dos_restart,
-            'q' to R.string.dos_quit,
-        )
-        val keyboard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val dialog = AlertDialog.Builder(this).setTitle(R.string.dos_keys)
-            .setView(ScrollView(this).apply { addView(keyboard) })
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
-        for (letters in ('a'..'z').chunked(7)) {
-            keyboard.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                for (letter in letters) {
-                    addView(Button(context).apply {
-                        text = letter.uppercase()
-                        contentDescription = descriptions[letter]?.let(::getString) ?: text
-                        minWidth = 0
-                        minimumWidth = 0
-                        setPadding(0, 0, 0, 0)
-                        setOnClickListener {
-                            session.key(letter.code, true, letter.code)
-                            session.key(letter.code, false)
-                            dialog.dismiss()
-                        }
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
-                }
-            })
-        }
-        dialog.show()
-    }
-
     private fun overlayButton(
-        symbol: String, description: String, key: Int, session: DosSession, round: Boolean
-    ): Button = keyButton(symbol, description, key, session).apply { styleOverlayButton(round) }
+        symbol: String, description: String, key: Int, session: DosSession, round: Boolean,
+        resolveKey: () -> Int? = { key },
+    ): Button = keyButton(symbol, description, session, resolveKey).apply { styleOverlayButton(round) }
 
     private fun Button.styleOverlayButton(round: Boolean) {
         isAllCaps = false
@@ -361,7 +327,7 @@ class MainActivity : Activity() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun keyButton(label: String, description: String, id: Int, session: DosSession): Button =
+    private fun keyButton(label: String, description: String, session: DosSession, resolveKey: () -> Int?): Button =
         Button(this).apply {
             text = label
             contentDescription = description
@@ -369,21 +335,26 @@ class MainActivity : Activity() {
             minimumWidth = 0
             minWidth = 0
             var fromTouch = false
+            var heldKey: Int? = null
             setOnClickListener {
                 if (!fromTouch) {
-                    session.key(id, true)
-                    session.key(id, false)
+                    resolveKey()?.let { key ->
+                        session.key(key, true)
+                        session.key(key, false)
+                    }
                 }
             }
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         view.isPressed = true
-                        session.key(id, true)
+                        heldKey = resolveKey()
+                        heldKey?.let { session.key(it, true) }
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         view.isPressed = false
-                        session.key(id, false)
+                        heldKey?.let { session.key(it, false) }
+                        heldKey = null
                         if (event.actionMasked == MotionEvent.ACTION_UP) {
                             fromTouch = true
                             view.performClick()
