@@ -23,4 +23,6 @@
     <string name="action_select">Seleziona</string>
     <string name="action_place">Posiziona</string>
     <string name="action_ready">Pronto</string>
+    <string name="game_loading">Preparazione di Home Alone…</string>
+    <string name="embedded_startup_missing">Lo ZIP incluso deve contenere un solo file HA.EXE.</string>
 </resources>

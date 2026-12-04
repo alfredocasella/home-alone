@@ -3,6 +3,21 @@ plugins {
     id 'org.jetbrains.kotlin.android' version '2.1.20'
 }
 
+// Optional personal build. The public workflow never supplies this property.
+def embeddedGame = providers.gradleProperty('embeddedGameZip').map { rootProject.file(it) }
+def embeddedAssets = layout.buildDirectory.dir('generated/embedded-game')
+def stageEmbeddedGame = tasks.register('stageEmbeddedGame', Sync) {
+    from(embeddedGame) {
+        rename { 'home-alone.zip' }
+    }
+    into(embeddedAssets)
+    doFirst {
+        if (!embeddedGame.get().isFile()) {
+            throw new GradleException('embeddedGameZip must point to a readable ZIP file')
+        }
+    }
+}
+
 android {
     namespace 'com.ac.homealone'
     compileSdk 35
@@ -14,6 +29,19 @@ android {
         targetSdk 35
         versionCode 2
         versionName '0.2.0'
+    }
+
+    buildFeatures.buildConfig = true
+    if (embeddedGame.isPresent()) {
+        def archive = embeddedGame.get()
+        if (!archive.isFile() || archive.length() > 64L * 1024 * 1024) {
+            throw new GradleException('embeddedGameZip must be a ZIP file of at most 64 MiB')
+        }
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(archive.bytes).encodeHex()
+        defaultConfig.buildConfigField 'String', 'EMBEDDED_GAME_ID', '"' + hash + '"'
+        sourceSets.main.assets.srcDir(embeddedAssets)
+    } else {
+        defaultConfig.buildConfigField 'String', 'EMBEDDED_GAME_ID', '""'
     }
 
     sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir('generated/dos-jni'))
@@ -45,4 +73,10 @@ def buildDosCore = tasks.register('buildDosCore', Exec) {
 
 tasks.matching { it.name.endsWith('JniLibFolders') }.configureEach {
     dependsOn(buildDosCore)
+}
+
+if (embeddedGame.isPresent()) {
+    tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Assets') }.configureEach {
+        dependsOn(stageEmbeddedGame)
+    }
 }

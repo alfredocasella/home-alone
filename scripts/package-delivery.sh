@@ -7,6 +7,11 @@ out="$root/.toolchain/delivery"
 revision="$(cat "$root/native/dos/core-revision")"
 ndk="${ANDROID_HOME:?Source scripts/setup-android.sh first}/ndk/27.0.12077973"
 mkdir -p "$out"
+apk="$root/app/build/outputs/apk/debug/app-debug.apk"
+if unzip -Z1 "$apk" assets/home-alone.zip >/dev/null 2>&1; then
+    echo "The personal APK contains game files and cannot be packaged for public delivery." >&2
+    exit 1
+fi
 
 maven_sources() {
     local relative_path="$1" sha256="$2" file="${1##*/}"

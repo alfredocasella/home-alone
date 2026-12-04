@@ -23,14 +23,23 @@ import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
     private val filesWorker = Executors.newSingleThreadExecutor()
-    private val archive by lazy { File(filesDir, "game.zip") }
+    private val embeddedGame = BuildConfig.EMBEDDED_GAME_ID.isNotEmpty()
+    private val archive by lazy {
+        val name = if (embeddedGame) "home-alone-${BuildConfig.EMBEDDED_GAME_ID}.zip" else "game.zip"
+        File(filesDir, name)
+    }
     private var staged: File? = null
     private var game: DosSession? = null
     private var importInProgress = false
+    private var foreground = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        showMenu()
+        if (savedInstanceState?.getBoolean("menuOnly") != true && (embeddedGame || archive.isFile)) {
+            startGame()
+        } else {
+            showMenu()
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT
@@ -49,11 +58,15 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
             })
             addView(TextView(context).apply {
-                setText(if (archive.isFile) R.string.game_ready else R.string.game_missing)
+                setText(when {
+                    importInProgress -> R.string.game_loading
+                    embeddedGame || archive.isFile -> R.string.game_ready
+                    else -> R.string.game_missing
+                })
                 gravity = Gravity.CENTER
             })
             addView(menuButton(R.string.start_game, ::startGame))
-            addView(menuButton(R.string.import_game, ::pickGame))
+            if (!embeddedGame) addView(menuButton(R.string.import_game, ::pickGame))
             addView(menuButton(R.string.settings, ::showControlSettings))
             addView(menuButton(R.string.exit, ::finishAndRemoveTask))
         }
@@ -117,7 +130,7 @@ class MainActivity : Activity() {
                         runOnUiThread {
                             if (!isDestroyed && !isFinishing) {
                                 importInProgress = false
-                                showMenu()
+                                startGame()
                             }
                         }
                     } catch (error: Exception) {
@@ -167,12 +180,53 @@ class MainActivity : Activity() {
             .show()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("menuOnly", game == null && !importInProgress)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun prepareEmbeddedGame() {
+        importInProgress = true
+        showContent(TextView(this).apply {
+            setText(R.string.game_loading)
+            gravity = Gravity.CENTER
+        })
+        filesWorker.execute {
+            try {
+                val input = File.createTempFile("embedded-game-", ".zip", cacheDir)
+                try {
+                    assets.open("home-alone.zip").use { GameArchive.stage(it, input) }
+                    val startup = GameArchive.executables(input).singleOrNull {
+                        it.substringAfterLast('/') == "HA.EXE"
+                    } ?: throw GameArchive.Invalid(getString(R.string.embedded_startup_missing))
+                    GameArchive.install(input, startup, archive, exitOnReturn = true)
+                } finally {
+                    input.delete()
+                }
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        importInProgress = false
+                        startGame()
+                    }
+                }
+            } catch (error: Exception) {
+                importFailed(error)
+            }
+        }
+    }
+
     private fun startGame() {
+        if (game != null || importInProgress) return
+        if (embeddedGame && !archive.isFile) {
+            prepareEmbeddedGame()
+            return
+        }
         if (!archive.isFile) {
             message(getString(R.string.start_game), getString(R.string.game_missing))
             return
         }
         if ("arm64-v8a" !in Build.SUPPORTED_ABIS) {
+            showMenu()
             message(getString(R.string.start_game), getString(R.string.arm64_required))
             return
         }
@@ -186,6 +240,7 @@ class MainActivity : Activity() {
             }
         }
         game = session
+        session.setPaused(!foreground)
         showContent(gameLayout(screen, session))
         session.start()
     }
@@ -308,12 +363,14 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        foreground = false
         game?.setPaused(true)
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        foreground = true
         game?.setPaused(false)
     }
 

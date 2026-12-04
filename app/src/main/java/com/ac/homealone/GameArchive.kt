@@ -48,7 +48,7 @@ internal object GameArchive {
         candidates
     }
 
-    fun install(input: File, startup: String, destination: File) {
+    fun install(input: File, startup: String, destination: File, exitOnReturn: Boolean = false) {
         val temp = File.createTempFile("dos-install-", ".tmp", destination.parentFile)
         try {
             ZipFile(input).use { zip ->
@@ -81,6 +81,7 @@ internal object GameArchive {
                             append("CD \\").append(directory.replace('/', '\\')).append("\r\n")
                         }
                         append(command).append("\r\n")
+                        if (exitOnReturn) append("EXIT\r\n")
                     }
                     output.write(script.toByteArray(Charsets.US_ASCII))
                     output.closeEntry()

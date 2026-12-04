@@ -34,3 +34,14 @@ scripts/package-delivery.sh
 The Gradle build fetches the pinned DOSBox Pure source from Codeberg and compiles ARM64 libraries with NDK r27. The bootstrap and all generated files stay in ignored project directories. After the first build, the APK operates offline. CI packages the APK, the diagnostic ZIP and the corresponding source archives together.
 
 See [product](docs/PRODUCT.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md), [roadmap](docs/ROADMAP.md), [test plan](docs/TEST_PLAN.md), and [third-party licensing](docs/THIRD_PARTY.md).
+
+## Personal build with Home Alone included
+
+From the cloud shell, pass your own legally obtained game ZIP to the build. Use a ZIP with a single valid `HA.EXE` and its data files.
+
+```bash
+./gradlew --no-daemon -PembeddedGameZip=/absolute/path/to/your-game.zip assembleDebug
+scripts/verify-dos-apk.sh
+```
+
+This personal APK prepares the bundled game in private storage and starts it directly on launch. Android Back returns to the Home Alone menu, where control settings are available. The personal build is intended for private use. The public delivery script rejects an APK containing game files. Build again without the property to produce the standard APK, which launches the saved game automatically after its initial import and on subsequent cold launches.

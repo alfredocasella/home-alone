@@ -80,6 +80,17 @@ class GameArchiveTest {
     }
 
     @Test
+    fun bundledGameBootScriptExitsAfterTheProgramReturns() {
+        val input = zip("GAME/HA.COM" to com)
+        val output = File(folder.root, "game.zip")
+        GameArchive.install(input, "GAME/HA.COM", output, exitOnReturn = true)
+        ZipFile(output).use {
+            assertEquals("@ECHO OFF\r\nCD \\GAME\r\nHA.COM\r\nEXIT\r\n",
+                it.getInputStream(it.getEntry("DOSBOX.BAT")).bufferedReader().readText())
+        }
+    }
+
+    @Test
     fun rejectsUnsafeAmbiguousAndReservedPaths() {
         for (path in listOf("../escape", "/absolute", "C:/file", "dir\\file", "d/../x",
             "go.COM", "GO.COM/child")) {

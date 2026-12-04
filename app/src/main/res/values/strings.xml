@@ -23,4 +23,6 @@
     <string name="key_down">Down</string>
     <string name="key_left">Left</string>
     <string name="key_right">Right</string>
+    <string name="game_loading">Preparing Home Alone…</string>
+    <string name="embedded_startup_missing">The included game must contain exactly one HA.EXE.</string>
 </resources>

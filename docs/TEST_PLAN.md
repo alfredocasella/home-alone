@@ -24,3 +24,5 @@ Record phone model, Android version, page size if known, workflow run, game edit
 6. Confirm the original title reaches interactive gameplay, landscape graphics retain the display aspect, game audio is audible if enabled in the DOS files, and directional and keyboard input work. Check Pick up (F1), Select (F2), Place (F3) and Ready (N) during trap setup. Check Jump and Fire with the matching DOS keyboard pair in Settings, and try holding a direction while tapping Jump. Test backgrounding, resuming and quitting with the title running. Report the exact screen and error if launch fails.
 
 Product acceptance requires step 6 with original game files on a physical device.
+
+For the opt-in personal build, install on an ARM64 phone with no existing import and launch from the Android icon. Verify that Home Alone starts without the ZIP picker or launcher menu. Quit back to the app menu, open Settings and relaunch. Check that the normal CI APK has no `assets/home-alone.zip` entry.
