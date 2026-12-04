@@ -4,7 +4,7 @@ package com.ac.homealone
 internal object HomeAlonePause {
     const val LETTER_X = 0.35f
     private val rows = floatArrayOf(0.303f, 0.403f, 0.503f, 0.602f, 0.702f)
-    val symbols = listOf("L1", "L2", "△", "×", "R1")
+    val symbols = listOf("♪", "◖", "△", "×", "↪")
 
     fun row(index: Int): Float = rows[index]
 

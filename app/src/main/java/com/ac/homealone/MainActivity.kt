@@ -274,6 +274,7 @@ class MainActivity : Activity() {
             if (key == null || android.os.SystemClock.elapsedRealtime() < quitReadyAt) return null
             quitPending = false
             quitHint.visibility = View.GONE
+            screen.onControlsChanged?.invoke()
             return key.code
         }
 
@@ -283,20 +284,21 @@ class MainActivity : Activity() {
         floatingStick = stick
         addView(stick, FrameLayout.LayoutParams(-1, -1))
 
-        fun shoulder(symbol: String, description: String, key: Int, pausedKey: Char, side: Int, offset: Int) {
-            addView(overlayButton(symbol, description, key, session, round = false) {
+        fun shoulder(position: String, title: Int, key: Int, pausedKey: Char, side: Int, offset: Int): Button {
+            val label = getString(title)
+            val button = overlayButton(label, label, key, session, round = false) {
                 when {
-                    quitPending -> quitResponse(if (symbol == "R2") 'n' else null)
-                    screen.startup == StartupScreen.CODE_CARD -> when (symbol) {
+                    quitPending -> quitResponse(if (position == "R2") 'n' else null)
+                    screen.startup == StartupScreen.CODE_CARD -> when (position) {
                         "L2" -> { screen.toggleCodeDetails(); null }
                         "L1", "R1" -> {
-                            if (screen.codeDetails) screen.cycleLetter(if (symbol == "L1") -1 else 1)
+                            if (screen.codeDetails) screen.cycleLetter(if (position == "L1") -1 else 1)
                             null
                         }
                         "R2" -> DosKeys.ESCAPE
                         else -> null
                     }
-                    screen.startup == StartupScreen.INTRO -> if (symbol == "L2") DosKeys.SPACE else null
+                    screen.startup == StartupScreen.INTRO -> if (position == "L2") DosKeys.SPACE else null
                     !screen.pauseMenuVisible -> key
                     pausedKey == 'q' -> {
                         stick.reset()
@@ -304,20 +306,64 @@ class MainActivity : Activity() {
                         // Give DOS time to display its own confirmation after receiving Q.
                         quitReadyAt = android.os.SystemClock.elapsedRealtime() + 180
                         quitHint.visibility = View.VISIBLE
+                        screen.onControlsChanged?.invoke()
                         'q'.code
                     }
                     else -> pausedKey.code
                 }
-            },
-                FrameLayout.LayoutParams(dp(54), dp(48), Gravity.TOP or side).apply {
-                    topMargin = dp(6)
-                    if (side == Gravity.LEFT) leftMargin = dp(offset) else rightMargin = dp(offset)
-                })
+            }.apply { textSize = 13f }
+            addView(button, FrameLayout.LayoutParams(dp(78), dp(48), Gravity.TOP or side).apply {
+                topMargin = dp(6)
+                if (side == Gravity.LEFT) leftMargin = dp(offset) else rightMargin = dp(offset)
+            })
+            return button
         }
-        shoulder("L1", getString(R.string.action_select), DosKeys.F2, 'm', Gravity.LEFT, 10)
-        shoulder("L2", "Enter", DosKeys.ENTER, 'a', Gravity.LEFT, 70)
-        shoulder("R1", getString(R.string.action_ready), 'n'.code, 'q', Gravity.RIGHT, 10)
-        shoulder("R2", "Escape", DosKeys.ESCAPE, 'c', Gravity.RIGHT, 70)
+        val select = shoulder("L1", R.string.button_inventory, DosKeys.F2, 'm', Gravity.LEFT, 10)
+        val confirm = shoulder("L2", R.string.button_confirm, DosKeys.ENTER, 'a', Gravity.LEFT, 94)
+        val ready = shoulder("R1", R.string.button_ready, 'n'.code, 'q', Gravity.RIGHT, 10)
+        val options = shoulder("R2", R.string.button_options, DosKeys.ESCAPE, 'c', Gravity.RIGHT, 94)
+        screen.onControlsChanged = {
+            fun Button.label(id: Int?) {
+                alpha = if (id == null) 0f else 1f
+                isEnabled = id != null || isPressed
+                if (id != null) {
+                    setText(id)
+                    contentDescription = text
+                }
+            }
+            when {
+                quitPending -> {
+                    select.label(null)
+                    confirm.label(null)
+                    ready.label(null)
+                    options.label(R.string.button_cancel)
+                }
+                screen.startup == StartupScreen.CODE_CARD -> {
+                    select.label(if (screen.codeDetails) R.string.button_previous else null)
+                    confirm.label(if (screen.codeDetails) R.string.button_hide_code else R.string.button_code_card)
+                    ready.label(if (screen.codeDetails) R.string.button_next else null)
+                    options.label(R.string.button_cancel)
+                }
+                screen.startup == StartupScreen.INTRO -> {
+                    select.label(null)
+                    confirm.label(R.string.button_continue)
+                    ready.label(null)
+                    options.label(null)
+                }
+                screen.pauseMenuVisible -> {
+                    select.label(R.string.button_music)
+                    confirm.label(R.string.button_sound)
+                    ready.label(R.string.button_quit)
+                    options.label(R.string.button_resume)
+                }
+                else -> {
+                    select.label(R.string.button_inventory)
+                    confirm.label(R.string.button_confirm)
+                    ready.label(R.string.button_ready)
+                    options.label(R.string.button_options)
+                }
+            }
+        }
 
         addView(overlayButton("G", getString(R.string.game_button), DosKeys.SPACE, session, round = false) {
             if (quitPending || screen.startup == StartupScreen.CODE_CARD) null else DosKeys.SPACE

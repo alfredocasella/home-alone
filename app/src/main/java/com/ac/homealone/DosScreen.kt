@@ -16,6 +16,7 @@ internal class DosScreen(context: Context, private val showStartupGuide: Boolean
     private var frame: Bitmap? = null
     private var aspect = 0f
     private var seenCard = false
+    var onControlsChanged: (() -> Unit)? = null
     private val sourcePrompt = Rect()
     private val placedPrompt = RectF()
     private val promptPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -28,6 +29,7 @@ internal class DosScreen(context: Context, private val showStartupGuide: Boolean
 
     fun toggleCodeDetails() {
         codeDetails = !codeDetails
+        onControlsChanged?.invoke()
         invalidate()
     }
     @Volatile var startup = StartupScreen.NONE
@@ -54,12 +56,17 @@ internal class DosScreen(context: Context, private val showStartupGuide: Boolean
             val bitmap = if (current?.width == width && current.height == height) current else {
                 Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { frame = it }
             }
+            val previousStartup = startup
+            val previousPause = pauseMenuVisible
             if (showStartupGuide) {
                 val detected = HomeAloneStartup.detect(pixels, width, height, seenCard)
                 if (detected == StartupScreen.CODE_CARD) seenCard = true
                 startup = detected
             }
             pauseMenuVisible = HomeAlonePause.matches(pixels, width, height)
+            if (previousStartup != startup || previousPause != pauseMenuVisible) {
+                post { onControlsChanged?.invoke() }
+            }
             bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
             aspect = ratio.takeIf { it.isFinite() && it > 0 } ?: (width.toFloat() / height)
         }
