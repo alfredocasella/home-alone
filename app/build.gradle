@@ -3,6 +3,24 @@ plugins {
     id 'org.jetbrains.kotlin.android' version '2.1.20'
 }
 
+// Optional personal build. The public workflow never supplies this property.
+def embeddedGame = providers.gradleProperty('embeddedGameZip').map { rootProject.file(it) }
+abstract class StageEmbeddedGame extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getArchive()
+
+    @OutputDirectory
+    abstract DirectoryProperty getAssets()
+
+    @TaskAction
+    void stage() {
+        def target = assets.file('home-alone.zip').get().asFile.toPath()
+        java.nio.file.Files.createDirectories(target.parent)
+        java.nio.file.Files.copy(archive.get().asFile.toPath(), target,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
 android {
     namespace 'com.ac.homealone'
     compileSdk 35
@@ -12,9 +30,37 @@ android {
         applicationId 'com.ac.homealone'
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.2.0'
     }
+
+    buildFeatures.buildConfig = true
+    if (embeddedGame.isPresent()) {
+        defaultConfig.applicationId 'com.ac.homealone.personal'
+        def archive = embeddedGame.get()
+        if (!archive.isFile() || archive.length() > 64L * 1024 * 1024) {
+            throw new GradleException('embeddedGameZip must be a ZIP file of at most 64 MiB')
+        }
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(archive.bytes).encodeHex()
+        defaultConfig.buildConfigField 'String', 'EMBEDDED_GAME_ID', '"' + hash + '"'
+        int controlMode = new java.util.zip.ZipFile(archive).withCloseable { zip ->
+            def configs = zip.entries().findAll { entry ->
+                !entry.directory && entry.size == 4 &&
+                    entry.name.tokenize('/').last().equalsIgnoreCase('HA.CFG')
+            }
+            if (configs.size() != 1) return 0
+            zip.getInputStream(configs.first()).withCloseable { input ->
+                input.skipNBytes(2)
+                input.read()
+            }
+        }
+        defaultConfig.buildConfigField 'int', 'EMBEDDED_CONTROL_MODE', controlMode.toString()
+    } else {
+        defaultConfig.buildConfigField 'String', 'EMBEDDED_GAME_ID', '""'
+        defaultConfig.buildConfigField 'int', 'EMBEDDED_CONTROL_MODE', '0'
+    }
+
+    sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir('generated/dos-jni'))
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -31,4 +77,25 @@ kotlin {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+}
+
+def buildDosCore = tasks.register('buildDosCore', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'bash', rootProject.file('scripts/build-dos-core.sh')
+    inputs.files(rootProject.file('scripts/build-dos-core.sh'),
+            rootProject.file('native/dos/core-revision'), rootProject.file('native/dos/frontend.cpp'))
+    outputs.dir(layout.buildDirectory.dir('generated/dos-jni'))
+}
+
+tasks.matching { it.name.endsWith('JniLibFolders') }.configureEach {
+    dependsOn(buildDosCore)
+}
+
+if (embeddedGame.isPresent()) {
+    androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+        def stage = tasks.register("stage${variant.name.capitalize()}EmbeddedGame", StageEmbeddedGame) {
+            archive.fileProvider(embeddedGame)
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(stage, { task -> task.assets })
+    }
 }

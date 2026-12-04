@@ -1,11 +1,16 @@
 # Product
 
-Home Alone is an Android shell for an eventual DOS gaming experience with user-supplied content. A smartphone user can review development, download a CI build and try it directly on Android.
+Home Alone 0.2.0 is a landscape Android launcher and embedded DOS emulator for legally obtained game files. It requires an ARM64 Android device running Android 6.0 or later. After import the app uses local storage and requires no network or Android permissions.
 
-| Action | Milestone 1 behavior |
+| Action | Behavior |
 | --- | --- |
-| Start Game | Opens a dialog explaining that gameplay, the emulator, and game import are pending. |
-| Settings | Opens a dialog explaining that no settings are configurable yet. |
-| Exit | Closes the app and removes its task from Recents. |
+| Import Game ZIP | Uses the system document picker, validates a ZIP and asks which DOS executable or batch file should launch. Successful import replaces the active title. |
+| Start Game | Starts the imported selection, or explains how to import if no game is available. The personal build includes Home Alone and starts it directly on launch. |
+| In-game controls | Overlays a floating eight-way stick, four action buttons and four shoulder buttons on the DOS video. A physical keyboard can supply additional keys. |
+| Android Back | Stops the current session and returns to the Home Alone menu. |
+| Settings | Remembers the selected DOS keyboard pair for Jump and Fire. |
+| Exit | Closes the task from the menu. |
 
-The launcher requests landscape orientation. The app supports Android 6.0 and newer and declares no permissions. Gameplay, game import, controls, saves, and configurable preferences remain pending.
+The initial import format is a conventional ZIP of an installed DOS game, with the startup file at the archive root or inside a subfolder. The chooser displays the full ZIP path and the game starts from its own directory. The app provides structural validation and checks the selected startup file. It cannot verify edition-specific game data without launching the title. A title library, disk-image import, save states and configurable controls are outside this milestone.
+
+Product acceptance is pending until Home Alone boots and is playable on a physical Android device with the owner's legally obtained files.

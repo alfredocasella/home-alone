@@ -6,6 +6,20 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing draft release to receive verified assets
+        required: false
+        type: string
+      source_run:
+        description: Successful Android workflow run with matching source revision
+        required: false
+        type: string
+      bundled_game:
+        description: Build the explicitly authorized v0.2.0 game bundle
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -16,6 +30,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || (inputs.release_tag == '' && !inputs.bundled_game)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -28,10 +43,86 @@ jobs:
           source scripts/setup-android.sh
           ./gradlew --no-daemon --console=plain lintDebug testDebugUnitTest assembleDebug
           scripts/verify-native.sh
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload signed debug APK
+          scripts/verify-dos-apk.sh
+          scripts/test-dos-host.sh
+          scripts/package-delivery.sh
+      - name: Upload signed debug APK and corresponding source
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: home-alone-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: .toolchain/delivery/
+          include-hidden-files: true
           if-no-files-found: error
+
+  attach-release-assets:
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && !inputs.bundled_game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify and attach the build to its draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          release="$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish)"
+          jq -e '.isDraft and (.targetCommitish | test("^[0-9a-f]{40}$"))' <<< "$release"
+          revision="$(jq -r '.targetCommitish' <<< "$release")"
+          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" |
+            jq -e --arg revision "$revision" '
+              .path == ".github/workflows/android.yml" and
+              .head_sha == $revision and .conclusion == "success"
+            '
+          gh run download "$SOURCE_RUN" -n home-alone-debug-apk -D release-assets
+          cd release-assets
+          sha256sum -c SHA256SUMS
+          if unzip -Z1 app-debug.apk assets/home-alone.zip >/dev/null 2>&1; then
+            echo "Personal APK cannot be uploaded to a release" >&2
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" app-debug.apk home-alone-source.tar.gz \
+            dosbox-pure-source.tar.gz kotlin-stdlib-2.1.20-sources.jar annotations-13.0-sources.jar \
+            android-ndk-NOTICE.toolchain dos-diagnostic.zip THIRD_PARTY.md SHA256SUMS
+
+  attach-bundled-game:
+    if: github.event_name == 'workflow_dispatch' && inputs.bundled_game && inputs.release_tag == 'v0.2.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/tags/v0.2.0
+          persist-credentials: false
+      - name: Build and verify the bundled APK
+        shell: bash
+        env:
+          ACCEPT_ANDROID_SDK_LICENSES: '1'
+        run: |
+          source scripts/setup-android.sh
+          curl --fail --silent --show-error --location --retry 3 \
+            https://raw.githubusercontent.com/alfredocasella/home-alone/7b5650396d4a75056b39f4b606324ffb45fbe9b1/home_alone_1.zip \
+            -o "$RUNNER_TEMP/home_alone_1.zip"
+          printf '%s  %s\n' e0be2a9f1a2d798567e35cacdfb02c39260c015144db9ababffbf43f36c3b0b5 \
+            "$RUNNER_TEMP/home_alone_1.zip" | sha256sum -c -
+          ./gradlew --no-daemon --console=plain -PembeddedGameZip="$RUNNER_TEMP/home_alone_1.zip" \
+            lintDebug testDebugUnitTest assembleDebug
+          scripts/verify-dos-apk.sh
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -p "$apk" assets/home-alone.zip | cmp - "$RUNNER_TEMP/home_alone_1.zip"
+          cp "$apk" Home-Alone-v0.2.0-bundled.apk
+          sha256sum Home-Alone-v0.2.0-bundled.apk > Home-Alone-v0.2.0-bundled.sha256
+      - name: Attach the bundled APK to v0.2.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v0.2.0 Home-Alone-v0.2.0-bundled.apk Home-Alone-v0.2.0-bundled.sha256
